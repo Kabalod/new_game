@@ -4,7 +4,7 @@ Hero defense для ПК в духе пользовательских карт W
 
 **Движок:** Godot 4.7, язык GDScript 4. Рендер: Forward+ на ПК, Compatibility (WebGL 2) в браузере.
 
-**Играть в браузере:** `https://ВАШ_ЛОГИН.github.io/new_game/` (обновляется автоматически после каждого `git push` в `main`).
+**Играть в браузере:** https://kabalod.github.io/new_game/ (обновляется автоматически после каждого `git push` в `main`).
 
 ## Как открыть
 
