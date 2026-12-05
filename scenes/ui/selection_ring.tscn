@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/selection_ring.gd" id="1_sel"]
+
+[sub_resource type="TorusMesh" id="TorusMesh_sel"]
+inner_radius = 0.88
+outer_radius = 1.0
+rings = 48
+ring_segments = 6
+
+[node name="SelectionRing" type="MeshInstance3D" unique_id=1710000001]
+cast_shadow = 0
+mesh = SubResource("TorusMesh_sel")
+script = ExtResource("1_sel")

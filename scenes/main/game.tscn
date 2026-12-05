@@ -8,6 +8,9 @@
 [ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="7_camrig"]
 [ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="8_dummy"]
 [ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="9_debug"]
+[ext_resource type="Script" path="res://scripts/levels/unit_respawner.gd" id="10_respawn"]
+[ext_resource type="PackedScene" path="res://scenes/ui/selection_ring.tscn" id="11_ring"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="12_hud"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
@@ -17,6 +20,7 @@
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
 
 [node name="Enemies" type="Node3D" parent="." unique_id=1500000001]
+script = ExtResource("10_respawn")
 
 [node name="Dummy1" parent="Enemies" unique_id=1500000002 instance=ExtResource("8_dummy")]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0, 6)
@@ -42,6 +46,7 @@ script = ExtResource("5_a8run")
 camera = NodePath("../CameraRig/Camera3D")
 hero = NodePath("../Hero")
 click_marker_scene = ExtResource("6_ouso4")
+selection_ring_scene = ExtResource("11_ring")
 effects_root = NodePath("../Effects")
 
 [node name="Hint" type="Label" parent="." unique_id=1192451905]
@@ -49,7 +54,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "RMB: move / attack    S: stop    H: hold    Arrows / screen edge: camera    Wheel: zoom    Space: center    F3: debug    Esc: menu"
+text = "LMB: select (F1: hero)    RMB: move / attack    Q W E R: skills    S: stop    H: hold    Space: center    F3: debug    F4: +level    Esc: menu"
 
 [node name="DebugLayer" type="CanvasLayer" parent="." unique_id=1600000001]
 
@@ -65,6 +70,9 @@ grow_horizontal = 0
 mouse_filter = 2
 script = ExtResource("9_debug")
 hero = NodePath("../../Hero")
+
+[node name="GameHud" parent="." unique_id=1800000001 node_paths=PackedStringArray("player_controller") instance=ExtResource("12_hud")]
+player_controller = NodePath("../PlayerController")
 
 [node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
 script = ExtResource("5_gf1f2")

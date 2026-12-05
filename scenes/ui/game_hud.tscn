@@ -1,0 +1,232 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="1_xsr0h"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_fnxle"]
+bg_color = Color(0.1, 0.1, 0.13, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_el006"]
+bg_color = Color(0.08, 0.08, 0.1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8n052"]
+bg_color = Color(0.75, 0.55, 0.95, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_acb04"]
+bg_color = Color(0.08, 0.08, 0.1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_20ki6"]
+bg_color = Color(0.2, 0.7, 0.25, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_n5j44"]
+bg_color = Color(0.08, 0.08, 0.1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x6mpk"]
+bg_color = Color(0.2, 0.4, 0.9, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="GameHud" type="CanvasLayer" unique_id=1318868989]
+script = ExtResource("1_xsr0h")
+
+[node name="BottomPanel" type="PanelContainer" parent="." unique_id=1627211082]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -170.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_fnxle")
+
+[node name="Margin" type="MarginContainer" parent="BottomPanel" unique_id=1230273231]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="EmptyLabel" type="Label" parent="BottomPanel/Margin" unique_id=984075934]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+text = "Ничего не выделено. ЛКМ по юниту, F1 — герой"
+vertical_alignment = 1
+
+[node name="Content" type="HBoxContainer" parent="BottomPanel/Margin" unique_id=1199209727]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="InfoBox" type="VBoxContainer" parent="BottomPanel/Margin/Content" unique_id=1334867884]
+custom_minimum_size = Vector2(210, 0)
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="BottomPanel/Margin/Content/InfoBox" unique_id=2051728382]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Герой"
+
+[node name="LevelLabel" type="Label" parent="BottomPanel/Margin/Content/InfoBox" unique_id=2040845265]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Уровень 1"
+
+[node name="XpBar" type="ProgressBar" parent="BottomPanel/Margin/Content/InfoBox" unique_id=2001215310]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_el006")
+theme_override_styles/fill = SubResource("StyleBoxFlat_8n052")
+value = 60.0
+show_percentage = false
+
+[node name="XpLabel" type="Label" parent="BottomPanel/Margin/Content/InfoBox" unique_id=81068071]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.75, 0.75, 0.8, 1)
+text = "Опыт 0 / 200"
+
+[node name="BarsBox" type="VBoxContainer" parent="BottomPanel/Margin/Content" unique_id=1249033794]
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="HealthBar" type="ProgressBar" parent="BottomPanel/Margin/Content/BarsBox" unique_id=1542392676]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_acb04")
+theme_override_styles/fill = SubResource("StyleBoxFlat_20ki6")
+value = 60.0
+show_percentage = false
+
+[node name="HealthText" type="Label" parent="BottomPanel/Margin/Content/BarsBox/HealthBar" unique_id=1185007571]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ManaBar" type="ProgressBar" parent="BottomPanel/Margin/Content/BarsBox" unique_id=1538335498]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_styles/background = SubResource("StyleBoxFlat_n5j44")
+theme_override_styles/fill = SubResource("StyleBoxFlat_x6mpk")
+value = 60.0
+show_percentage = false
+
+[node name="ManaText" type="Label" parent="BottomPanel/Margin/Content/BarsBox/ManaBar" unique_id=1148403571]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatsGrid" type="GridContainer" parent="BottomPanel/Margin/Content/BarsBox" unique_id=72585432]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 24
+columns = 3
+
+[node name="StrengthLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=1493689416]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "StrengthLabel"
+
+[node name="AgilityLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=1896375682]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "AgilityLabel"
+
+[node name="IntelligenceLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=1924859810]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "IntelligenceLabel"
+
+[node name="DamageLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=1637481846]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "DamageLabel"
+
+[node name="ArmorLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=320912109]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "ArmorLabel"
+
+[node name="AttackSpeedLabel" type="Label" parent="BottomPanel/Margin/Content/BarsBox/StatsGrid" unique_id=707632225]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "AttackSpeedLabel"
+
+[node name="SkillsBox" type="VBoxContainer" parent="BottomPanel/Margin/Content" unique_id=396193596]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SkillPointsLabel" type="Label" parent="BottomPanel/Margin/Content/SkillsBox" unique_id=792741858]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Очки навыков"
+
+[node name="SkillRow" type="HBoxContainer" parent="BottomPanel/Margin/Content/SkillsBox" unique_id=1169560506]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelUpToast" type="Label" parent="." unique_id=1209722462]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -300.0
+offset_top = 90.0
+offset_right = 300.0
+offset_bottom = 170.0
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+text = "Новый уровень!"
+horizontal_alignment = 1

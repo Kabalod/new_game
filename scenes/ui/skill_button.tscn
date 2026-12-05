@@ -1,0 +1,109 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/skill_button.gd" id="1_y8pyi"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_p1a5o"]
+bg_color = Color(0.85, 0.65, 0.1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dy734"]
+bg_color = Color(1, 0.9, 0.4, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7fhvn"]
+bg_color = Color(1, 0.8, 0.2, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_46vrr"]
+bg_color = Color(0, 0, 0, 0)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="SkillButton" type="VBoxContainer" unique_id=1516480312]
+theme_override_constants/separation = 2
+script = ExtResource("1_y8pyi")
+
+[node name="LearnButton" type="Button" parent="." unique_id=15359685]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 22)
+layout_mode = 2
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_p1a5o")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_dy734")
+theme_override_styles/hover = SubResource("StyleBoxFlat_7fhvn")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_46vrr")
+theme_override_colors/font_color = Color(0.1, 0.08, 0, 1)
+text = "+"
+
+[node name="CastButton" type="Button" parent="." unique_id=1408358558]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "?"
+clip_text = true
+
+[node name="HotkeyLabel" type="Label" parent="CastButton" unique_id=604248819]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 5.0
+offset_top = 2.0
+offset_right = 5.0
+offset_bottom = 2.0
+theme_override_font_sizes/font_size = 13
+text = "Q"
+
+[node name="ManaLabel" type="Label" parent="CastButton" unique_id=1089249817]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -19.0
+offset_top = -23.0
+offset_right = -4.0
+offset_bottom = -1.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6, 0.75, 1, 1)
+text = "50"
+
+[node name="CooldownShade" type="ColorRect" parent="CastButton" unique_id=241726464]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 0.6)
+
+[node name="CooldownLabel" type="Label" parent="CastButton" unique_id=1356949280]
+unique_name_in_owner = true
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LevelLabel" type="Label" parent="." unique_id=1035138828]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+text = "○○○"
+horizontal_alignment = 1

@@ -94,6 +94,9 @@
 - Избегай жёстких зависимостей: не ищи узлы по абсолютным путям (`/root/Main/...`), используй `@export`-ссылки, группы или сигналы.
 - Герой и враги строятся на общей основе «юнит» (здоровье, приказы, атака), чтобы логику не дублировать.
 - `Unit` (`scripts/units/unit.gd`): приказы `order_move/attack/stop/hold`, цикл атаки (замах → удар → добивание → перезарядка), `take_damage`, сигналы `health_changed`, `died`, `order_changed`, `attack_phase_changed`. Сторона задаётся полем `team` (PLAYER/ENEMY). Живые юниты лежат в группе `units`.
+- `Hero` (`scripts/units/hero.gd`, наследник `Unit`) с данными `HeroData`: характеристики, мана, опыт и уровни, навыки (`cast_ability`, `learn_ability`). Числа статов юнита всегда брать через `get_max_health()`, `get_attack_damage()`, `get_move_speed()` и т. п., а не напрямую из `data`: на них влияют уровень и буфы.
+- Навык = `AbilityData` (`data/abilities/*.tres`: имя, мана, перезарядка по уровням) + `effect`, подкласс `AbilityEffect` (`scripts/abilities/`) со своими числами. Временные эффекты делаются через `UnitBuff` и `Unit.add_buff`.
+- Выделение и приказы: `PlayerController` (сигнал `selection_changed`). Нижняя панель `GameHud` (`scenes/ui/game_hud.tscn`) показывает выделенный юнит; позже для здания-магазина там будет ассортимент.
 - Дочерние узлы-компоненты юнита слушают его сигналы: `HealthBar` (полоса HP), `OrderLabel` (отладочная надпись, F3), `EnemyAI` (мозг врага: агрессия и возврат домой). Ввод игрока превращает в приказы `PlayerController`.
 
 Структура папок:
