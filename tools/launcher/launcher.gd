@@ -44,7 +44,8 @@ func _process(_delta: float) -> void:
 	var done: int = _download_request.get_downloaded_bytes()
 	if total > 0:
 		_progress.value = 100.0 * done / total
-		_set_status("Скачиваю %s: %.1f из %.1f МБ" % [_pending_tag, done / 1048576.0, total / 1048576.0])
+		# Updated every frame, so set the label directly (no log spam).
+		_status_label.text = "Скачиваю %s: %.1f из %.1f МБ" % [_pending_tag, done / 1048576.0, total / 1048576.0]
 
 
 func check_for_updates() -> void:
