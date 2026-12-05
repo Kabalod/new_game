@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/core/player_controller.gd" id="5_a8run"]
 [ext_resource type="Script" path="res://scripts/ui/escape_to_menu.gd" id="5_gf1f2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
+[ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="7_camrig"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
@@ -13,15 +14,18 @@
 [node name="Hero" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1242462452]
-transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 16, 13)
+[node name="CameraRig" type="Node3D" parent="." unique_id=1242462460]
+script = ExtResource("7_camrig")
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=1242462452]
+transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 15.76, 12.31)
 fov = 50.0
 
 [node name="Effects" type="Node3D" parent="." unique_id=1695478401]
 
 [node name="PlayerController" type="Node" parent="." unique_id=1706700486 node_paths=PackedStringArray("camera", "hero", "effects_root")]
 script = ExtResource("5_a8run")
-camera = NodePath("../Camera3D")
+camera = NodePath("../CameraRig/Camera3D")
 hero = NodePath("../Hero")
 click_marker_scene = ExtResource("6_ouso4")
 effects_root = NodePath("../Effects")
@@ -31,7 +35,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "RMB: move    Esc: menu"
+text = "RMB: move    Arrows / screen edge: camera    Wheel: zoom    Esc: menu"
 
 [node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
 script = ExtResource("5_gf1f2")
