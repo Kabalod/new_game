@@ -2,9 +2,15 @@
 
 Hero defense для ПК в духе пользовательских карт Warcraft 3: игрок управляет одним героем и защищает базу от волн монстров. 3D, камера сверху под наклоном. На первом этапе графика из простых фигур.
 
-**Движок:** Godot 4.7, язык GDScript 4. Рендер: Forward+ на ПК, Compatibility (WebGL 2) в браузере.
+**Движок:** Godot 4.7, язык GDScript 4, рендер Forward+. Платформа: Windows.
 
-**Играть в браузере:** https://kabalod.github.io/new_game/ (обновляется автоматически после каждого `git push` в `main`).
+## Как поиграть (лаунчер)
+
+1. Скачайте **`Launcher.exe`** со страницы [Releases → Launcher](https://github.com/Kabalod/new_game/releases/tag/launcher) (один раз).
+2. Запустите. Windows может предупредить «Система Windows защитила ваш компьютер», потому что у программы нет платной подписи: **«Подробнее» → «Выполнить в любом случае»**.
+3. Лаунчер сам найдёт последнюю сборку, скачает её и включит кнопку **«Играть»**.
+
+Новая сборка появляется автоматически через 3–5 минут после каждого `git push` в `main`. Игра и настройки лаунчера лежат в `%APPDATA%\NewGameLauncher`.
 
 ## Как открыть
 
@@ -13,10 +19,11 @@ Hero defense для ПК в духе пользовательских карт W
    Или из терминала: `godot project.godot`
 3. **F5** запускает игру.
 
-## Веб-сборка
+## Сборки
 
-- Автоматически: `.github/workflows/web.yml` собирает игру и публикует её на GitHub Pages при каждом push в `main`. Ход сборки виден во вкладке **Actions** на GitHub.
-- Вручную: `godot --headless --export-release "Web" build/web/index.html`, затем `cd build/web && python3 -m http.server 8000` и откройте http://localhost:8000. Нужны веб-шаблоны экспорта Godot 4.7.2.
+- Автоматически: `.github/workflows/build.yml` при каждом push в `main` собирает игру (Windows и Linux) и лаунчер, публикует релиз `build-<N>` и хранит последние 10 сборок. Ход сборки виден во вкладке **Actions**.
+- Вручную: `godot --headless --export-release "Windows" build/windows/NewGame.exe` (нужны шаблоны экспорта Godot 4.7.2).
+- Лаунчер — отдельный проект Godot в `tools/launcher/`.
 
 ## Документация
 
@@ -35,6 +42,7 @@ scripts/  скрипты (core, units, abilities, items, waves, ui)
 data/     параметры игры в Resource-файлах (heroes, abilities, items, enemies, waves)
 assets/   модели, текстуры, звук, шрифты, эффекты
 docs/     документация
+tools/    лаунчер (отдельный проект Godot)
 ```
 
 ## Git LFS

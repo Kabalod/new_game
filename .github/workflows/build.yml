@@ -1,0 +1,106 @@
+# On every push to main: export the game (Windows + Linux) and publish it as a
+# GitHub Release "build-<N>". Also rebuilds the launcher (release tag "launcher").
+# The launcher (tools/launcher) downloads the newest "build-*" release.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: "4.7.2"
+  KEEP_BUILDS: "10"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          lfs: true
+
+      - name: Cache Godot and export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-desktop
+
+      - name: Install Godot and export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          V="${GODOT_VERSION}"
+          B="https://github.com/godotengine/godot/releases/download/${V}-stable"
+          T="$HOME/.local/share/godot/export_templates/${V}.stable"
+          mkdir -p ~/godot "$T"
+          cd ~/godot
+          curl -sSLO "$B/Godot_v${V}-stable_linux.x86_64.zip"
+          curl -sSLO "$B/Godot_v${V}-stable_export_templates.tpz"
+          curl -sSLO "$B/SHA512-SUMS.txt"
+          grep -E " Godot_v${V}-stable_(linux.x86_64.zip|export_templates.tpz)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "Godot_v${V}-stable_linux.x86_64.zip"
+          unzip -q -j "Godot_v${V}-stable_export_templates.tpz" \
+            'templates/windows_release_x86_64.exe' 'templates/linux_release.x86_64' 'templates/version.txt' -d "$T"
+          rm -f ./*.zip ./*.tpz SHA512-SUMS.txt
+
+      - name: Export game and launcher
+        run: |
+          set -e
+          GODOT="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          mkdir -p build/windows build/linux build/launcher dist
+          "$GODOT" --headless --import || true
+          "$GODOT" --headless --export-release "Windows" build/windows/NewGame.exe
+          "$GODOT" --headless --export-release "Linux" build/linux/NewGame.x86_64
+          cd tools/launcher
+          "$GODOT" --headless --import || true
+          "$GODOT" --headless --export-release "Windows" ../../build/launcher/Launcher.exe
+          "$GODOT" --headless --export-release "Linux" ../../build/launcher/Launcher.x86_64
+          cd ../..
+          test -f build/windows/NewGame.exe && test -f build/linux/NewGame.x86_64
+          test -f build/launcher/Launcher.exe && test -f build/launcher/Launcher.x86_64
+          (cd build/windows && zip -q -9 ../../dist/game-windows.zip NewGame.exe)
+          (cd build/linux && zip -q -9 ../../dist/game-linux.zip NewGame.x86_64)
+          cp build/launcher/Launcher.exe build/launcher/Launcher.x86_64 dist/
+          ls -la dist
+
+      - name: Publish game build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG="build-${{ github.run_number }}"
+          git log -1 --format='%s' > notes.txt
+          echo "" >> notes.txt
+          echo "Commit: ${{ github.sha }}" >> notes.txt
+          gh release create "$TAG" dist/game-windows.zip dist/game-linux.zip \
+            --title "Build ${{ github.run_number }}" --notes-file notes.txt --target "${{ github.sha }}" --latest
+
+      - name: Publish launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          if ! gh release view launcher >/dev/null 2>&1; then
+            gh release create launcher --title "Launcher" --latest=false \
+              --notes "Скачайте Launcher.exe (Windows) один раз: он сам скачивает и обновляет игру."
+          fi
+          gh release upload launcher dist/Launcher.exe dist/Launcher.x86_64 --clobber
+
+      - name: Delete old game builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 200 --json tagName --jq '.[].tagName' \
+            | grep '^build-' | sort -t- -k2 -n -r | tail -n +$((KEEP_BUILDS + 1)) \
+            | xargs -r -I{} gh release delete {} --yes --cleanup-tag

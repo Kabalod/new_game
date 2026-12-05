@@ -1,0 +1,104 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://launcher.gd" id="1_4emaf"]
+
+[node name="Launcher" type="Control" unique_id=1490175347]
+layout_mode = 3
+anchors_preset = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_4emaf")
+
+[node name="Background" type="ColorRect" parent="." unique_id=781426873]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.11, 0.12, 0.15, 1)
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1834553269]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 28
+
+[node name="VBox" type="VBoxContainer" parent="Margin" unique_id=2091302044]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="Margin/VBox" unique_id=1219419170]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+theme_override_colors/font_color = Color(0.95, 0.85, 0.5, 1)
+text = "New Game"
+autowrap_mode = 3
+
+[node name="VersionsLabel" type="Label" parent="Margin/VBox" unique_id=1840956819]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.8, 0.82, 0.88, 1)
+text = "Установлена: нет    Последняя: ?"
+autowrap_mode = 3
+
+[node name="NotesLabel" type="Label" parent="Margin/VBox" unique_id=214261250]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.6, 0.63, 0.7, 1)
+text_overrun_behavior = 3
+
+[node name="Spacer" type="Control" parent="Margin/VBox" unique_id=93886050]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="StatusLabel" type="Label" parent="Margin/VBox" unique_id=1705705583]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.9, 0.9, 0.95, 1)
+autowrap_mode = 3
+
+[node name="ProgressBar" type="ProgressBar" parent="Margin/VBox" unique_id=1335685920]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 22)
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/VBox" unique_id=1512328464]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PlayButton" type="Button" parent="Margin/VBox/Buttons" unique_id=2099330848]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Играть"
+
+[node name="CheckButton" type="Button" parent="Margin/VBox/Buttons" unique_id=1251035537]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "Проверить обновления"
+
+[node name="ApiRequest" type="HTTPRequest" parent="." unique_id=808955329]
+unique_name_in_owner = true
+timeout = 20.0
+
+[node name="@Timer@2" type="Timer" parent="ApiRequest" unique_id=565310643]
+one_shot = true
+ignore_time_scale = true
+
+[node name="DownloadRequest" type="HTTPRequest" parent="." unique_id=1932655694]
+unique_name_in_owner = true
+download_chunk_size = 262144
+
+[node name="@Timer@3" type="Timer" parent="DownloadRequest" unique_id=199257724]
+one_shot = true
+ignore_time_scale = true

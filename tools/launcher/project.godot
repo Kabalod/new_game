@@ -1,0 +1,22 @@
+; Engine configuration file.
+
+config_version=5
+
+[application]
+
+config/name="New Game Launcher"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+run/main_scene="res://launcher.tscn"
+config/icon="res://icon.svg"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="NewGameLauncher"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=400
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
