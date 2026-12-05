@@ -2,7 +2,9 @@
 
 Hero defense для ПК в духе пользовательских карт Warcraft 3: игрок управляет одним героем и защищает базу от волн монстров. 3D, камера сверху под наклоном. На первом этапе графика из простых фигур.
 
-**Движок:** Godot 4.7 (рендер Forward+), язык GDScript 4.
+**Движок:** Godot 4.7, язык GDScript 4. Рендер: Forward+ на ПК, Compatibility (WebGL 2) в браузере.
+
+**Играть в браузере:** `https://ВАШ_ЛОГИН.github.io/new_game/` (обновляется автоматически после каждого `git push` в `main`).
 
 ## Как открыть
 
@@ -10,6 +12,11 @@ Hero defense для ПК в духе пользовательских карт W
 2. Запустите Godot → **Import** → выберите файл `project.godot` в этой папке.
    Или из терминала: `godot project.godot`
 3. **F5** запускает игру.
+
+## Веб-сборка
+
+- Автоматически: `.github/workflows/web.yml` собирает игру и публикует её на GitHub Pages при каждом push в `main`. Ход сборки виден во вкладке **Actions** на GitHub.
+- Вручную: `godot --headless --export-release "Web" build/web/index.html`, затем `cd build/web && python3 -m http.server 8000` и откройте http://localhost:8000. Нужны веб-шаблоны экспорта Godot 4.7.2.
 
 ## Документация
 
