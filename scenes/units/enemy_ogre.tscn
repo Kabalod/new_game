@@ -29,7 +29,7 @@ size = Vector3(0.41, 0.41, 0.63)
 
 [node name="EnemyOgre" type="CharacterBody3D" unique_id=1900301]
 collision_layer = 4
-collision_mask = 2
+collision_mask = 6
 motion_mode = 1
 script = ExtResource("1_unit")
 data = ExtResource("2_data")

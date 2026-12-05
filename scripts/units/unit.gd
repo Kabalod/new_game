@@ -17,6 +17,30 @@ const GROUP: StringName = &"units"
 const ATTACK_FACING_ANGLE: float = deg_to_rad(25.0)
 ## How far a chased target must move before the path is rebuilt.
 const REPATH_DISTANCE: float = 0.5
+## Melee units look for a free spot around the target in steps of this angle.
+const SLOT_STEP: float = deg_to_rad(15.0)
+## How often a melee unit looks for a free spot again, seconds.
+const SLOT_REFRESH_TIME: float = 0.25
+## Two bodies count as overlapping a spot when closer than this share of their radii.
+const SLOT_CLEARANCE: float = 0.9
+## A melee unit with no free spot waits once it is this close (meters past the spot ring):
+## right behind the front row.
+const WAIT_DISTANCE: float = 1.4
+## A melee unit that can't get to its spot for this long stops and waits too.
+const SLOT_GIVE_UP_TIME: float = 1.5
+## After this long without real progress the unit ignores avoidance and walks the path directly
+## (slides along walls instead of pushing into a corner).
+const UNSTICK_TIME: float = 0.4
+## Blocked this long → build a new path from where the unit stands now.
+const REPATH_WHEN_BLOCKED_TIME: float = 0.6
+## Path corners count as reached from this far (so a crowd doesn't fight for one corner point).
+const PATH_CORNER_DISTANCE: float = 1.0
+## Tiny turn of the wanted velocity every frame, so the avoidance system answers every frame
+## (it stays silent while the wanted velocity doesn't change).
+const AVOIDANCE_NUDGE: float = 0.0005
+## A move order counts as done when the unit is blocked this long this close to the point.
+const BLOCKED_TIME: float = 0.8
+const BLOCKED_FINISH_DISTANCE: float = 2.5
 ## Body scale at the end of the windup (the "tension" visual).
 const WINDUP_SCALE: float = 1.2
 const DEATH_SHRINK_TIME: float = 0.4
@@ -48,6 +72,8 @@ var health_multiplier: float = 1.0
 var damage_multiplier: float = 1.0
 var current_order: Order = Order.STOP
 var attack_phase: AttackPhase = AttackPhase.NONE
+## Melee unit that can't reach its target because others take all spots around it.
+var is_waiting: bool = false
 
 ## Unit given by an attack order (chased). Null for other orders.
 var _order_target: Unit = null
@@ -60,6 +86,19 @@ var _highlighted: bool = false
 var _flash_left: float = 0.0
 var _buffs: Dictionary[StringName, UnitBuff] = {}
 var _alive_collision_layer: int = 0
+## Set every frame by the movement code; false = the unit stands still this frame.
+var _wants_move: bool = false
+## Last velocity from the avoidance system (steers around other units); it answers only
+## when the wanted velocity changes, so the last answer is kept and reused.
+var _safe_velocity: Vector3 = Vector3.ZERO
+var _has_safe_velocity: bool = false
+var _nudge_sign: float = 1.0
+var _repath_block_left: float = 0.0
+var _blocked_time: float = 0.0
+## Free spot next to the attack target that this melee unit is walking to.
+var _slot_point: Vector3 = Vector3.ZERO
+var _has_slot: bool = false
+var _slot_refresh_left: float = 0.0
 ## Visual scale from the attack windup (multiplied by the buffs' scale).
 var _windup_scale: float = 1.0
 
@@ -76,6 +115,14 @@ func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
 	_alive_collision_layer = collision_layer
 	add_to_group(GROUP)
+	# Avoidance (RVO): units steer around each other instead of walking into each other.
+	_agent.radius = data.body_radius + 0.05
+	_agent.path_desired_distance = maxf(_agent.path_desired_distance, PATH_CORNER_DISTANCE)
+	_agent.neighbor_distance = 6.0
+	_agent.max_neighbors = 12
+	_agent.time_horizon_agents = 0.8
+	_agent.avoidance_enabled = true
+	_agent.velocity_computed.connect(_on_velocity_computed)
 	health = get_max_health()
 	health_changed.emit(health, get_max_health())
 
@@ -306,11 +353,22 @@ func _physics_process(delta: float) -> void:
 	if health < get_max_health():
 		heal(get_health_regen() * delta)
 
+	_wants_move = false
+	_process_order(delta)
+	if not _wants_move:
+		velocity = Vector3.ZERO
+		_agent.velocity = Vector3.ZERO
+		_has_safe_velocity = false
+		_blocked_time = 0.0
+
+
+func _process_order(delta: float) -> void:
 	if attack_phase != AttackPhase.NONE:
 		_update_attack_phase(delta)
 		if attack_phase != AttackPhase.NONE:
 			return  # busy swinging: stand still
-
+	if current_order != Order.ATTACK:
+		is_waiting = false
 	match current_order:
 		Order.MOVE:
 			_process_move(delta)
@@ -321,7 +379,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _process_move(delta: float) -> void:
-	if _agent.is_navigation_finished():
+	var blocked_near_point: bool = _blocked_time > BLOCKED_TIME \
+		and _flat_distance(global_position, _agent.target_position) < BLOCKED_FINISH_DISTANCE
+	if _agent.is_navigation_finished() or blocked_near_point:
 		_set_order(Order.STOP)
 		move_finished.emit()
 		return
@@ -332,21 +392,97 @@ func _process_attack_order(delta: float) -> void:
 	if not _is_valid_target(_order_target):
 		order_stop()
 		return
+	is_waiting = false
 	if edge_distance_to(_order_target) <= data.attack_range:
+		_has_slot = false
 		_try_swing_at(_order_target, delta)
 		return
 	# Out of range: walk toward the target, rebuilding the path when it moves.
 	var target_point: Vector3 = _order_target.global_position
+	if not is_ranged():
+		# Melee: walk to a free spot next to the target; if there is none, wait behind the others.
+		_slot_refresh_left -= delta
+		if _slot_refresh_left <= 0.0:
+			_slot_refresh_left = SLOT_REFRESH_TIME
+			_has_slot = _find_attack_slot(_order_target)
+		var close: bool = _flat_distance(global_position, _order_target.global_position) \
+			<= _slot_ring_radius(_order_target) + WAIT_DISTANCE
+		var stuck_near_slot: bool = _has_slot and close and _blocked_time > SLOT_GIVE_UP_TIME
+		if _has_slot and not stuck_near_slot:
+			target_point = _slot_point
+		elif close:
+			is_waiting = true
+			_turn_towards(_flat_direction_to(_order_target.global_position), delta)
+			return
 	if target_point.distance_to(_last_repath_point) > REPATH_DISTANCE:
 		_agent.target_position = target_point
 		_last_repath_point = target_point
 	_walk_along_path(delta)
 
 
+## Ranged units (with a projectile) shoot over others; melee units need a free spot.
+func is_ranged() -> bool:
+	return data.projectile_scene != null
+
+
+## The spot this melee unit is heading to next to its target (others avoid taking it).
+func get_claimed_slot() -> Variant:
+	if _has_slot and current_order == Order.ATTACK:
+		return _slot_point
+	return null
+
+
+## Distance from the target's center at which melee attackers stand.
+func _slot_ring_radius(target: Unit) -> float:
+	return target.data.body_radius + data.body_radius + data.attack_range * 0.4
+
+
+## Looks for a free spot around `target`, starting from the side facing this unit.
+func _find_attack_slot(target: Unit) -> bool:
+	var ring: float = _slot_ring_radius(target)
+	var center: Vector3 = target.global_position
+	var to_me: Vector3 = global_position - center
+	var base_angle: float = atan2(to_me.z, to_me.x)
+	var steps: int = ceili(PI / SLOT_STEP)
+	var map: RID = _agent.get_navigation_map()
+	for i: int in steps + 1:
+		for side: int in [1, -1]:
+			if i == 0 and side == -1:
+				continue
+			var angle: float = base_angle + side * i * SLOT_STEP
+			var spot: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * ring
+			if not _is_spot_free(spot, target):
+				continue
+			var on_mesh: Vector3 = NavigationServer3D.map_get_closest_point(map, spot)
+			if _flat_distance(on_mesh, spot) > 0.3:
+				continue
+			_slot_point = spot
+			return true
+	return false
+
+
+func _is_spot_free(spot: Vector3, target: Unit) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(GROUP):
+		var other: Unit = node as Unit
+		if other == null or other == self or other == target:
+			continue
+		var clearance: float = (other.data.body_radius + data.body_radius) * SLOT_CLEARANCE
+		if _flat_distance(spot, other.global_position) < clearance:
+			return false
+		var claimed: Variant = other.get_claimed_slot()
+		if claimed != null and _flat_distance(spot, claimed as Vector3) < clearance:
+			return false
+	return true
+
+
+static func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
 ## Stop and Hold: stand still, hit an enemy that is already in attack range.
 func _process_idle(delta: float) -> void:
-	var target: Unit = _attack_target
-	if not _is_valid_target(target) or edge_distance_to(target) > data.attack_range:
+	var target: Unit = _attack_target if _is_valid_target(_attack_target) else null
+	if target == null or edge_distance_to(target) > data.attack_range:
 		target = find_nearest_hostile(data.attack_range)
 	_attack_target = target
 	if target != null:
@@ -388,7 +524,7 @@ func _hit(target: Unit) -> void:
 	if data.projectile_scene != null:
 		var projectile: Projectile = data.projectile_scene.instantiate()
 		get_parent().add_child(projectile)
-		projectile.launch(self, target, get_attack_damage(), data.projectile_speed)
+		projectile.launch(self, target, get_attack_damage(), data.projectile_speed, data.attack_is_magic)
 	else:
 		target.take_damage(get_attack_damage(), self)
 
@@ -412,30 +548,63 @@ func _set_attack_phase(phase: AttackPhase, duration: float) -> void:
 func _set_order(order: Order) -> void:
 	if order == Order.STOP or order == Order.HOLD or order == Order.ATTACK:
 		velocity = Vector3.ZERO
+	_has_slot = false
+	_slot_refresh_left = 0.0
+	_blocked_time = 0.0
 	if order != current_order:
 		current_order = order
 		order_changed.emit(order)
 
 
-func _is_valid_target(target: Unit) -> bool:
-	if target == null or not is_instance_valid(target) or target.is_dead or target == self:
+## Untyped on purpose: the target may already be freed (a typed argument would error).
+func _is_valid_target(target: Variant) -> bool:
+	if target == null or not is_instance_valid(target):
 		return false
-	# Enemies can't target an invisible unit (we can still hit ours, e.g. never needed now).
-	return not (target.is_invisible() and is_hostile_to(target))
+	var unit: Unit = target as Unit
+	if unit == null or unit.is_dead or unit == self:
+		return false
+	# Enemies can't target an invisible unit.
+	return not (unit.is_invisible() and is_hostile_to(unit))
 
 
 # --- Movement ---------------------------------------------------------------
 
+## Moves along the path. The avoidance system (RVO) bends the velocity so units go around
+## each other; the bodies also collide, so they can never overlap.
 func _walk_along_path(delta: float) -> void:
-	var direction: Vector3 = _flat_direction_to(_agent.get_next_path_position())
+	var next_point: Vector3 = _agent.get_next_path_position()
+	if _agent.is_navigation_finished():
+		next_point = _agent.target_position  # last little step: straight to the point
+	var direction: Vector3 = _flat_direction_to(next_point)
 	if direction == Vector3.ZERO:
 		return
 	var angle_left: float = _turn_towards(direction, delta)
 	if angle_left > deg_to_rad(data.max_move_angle):
-		velocity = Vector3.ZERO
 		return
-	velocity = direction * get_move_speed()
+	_wants_move = true
+	var wanted: Vector3 = direction * get_move_speed()
+	_agent.max_speed = get_move_speed()
+	_nudge_sign = -_nudge_sign
+	_agent.velocity = wanted.rotated(Vector3.UP, AVOIDANCE_NUDGE * _nudge_sign)
+	if _blocked_time > REPATH_WHEN_BLOCKED_TIME:
+		_repath_block_left -= delta
+		if _repath_block_left <= 0.0:
+			_repath_block_left = REPATH_WHEN_BLOCKED_TIME
+			_agent.target_position = _agent.target_position  # same goal, new path from here
+	var before: Vector3 = global_position
+	var use_avoidance: bool = _has_safe_velocity and _blocked_time < UNSTICK_TIME
+	velocity = _safe_velocity if use_avoidance else wanted
 	move_and_slide()
+	# Blocked = moving much slower than wanted (others are in the way).
+	if _flat_distance(before, global_position) < get_move_speed() * delta * 0.25:
+		_blocked_time += delta
+	else:
+		_blocked_time = 0.0
+
+
+func _on_velocity_computed(safe_velocity: Vector3) -> void:
+	_safe_velocity = Vector3(safe_velocity.x, 0.0, safe_velocity.z)
+	_has_safe_velocity = true
 
 
 func _flat_direction_to(point: Vector3) -> Vector3:
@@ -467,6 +636,7 @@ func _die() -> void:
 	velocity = Vector3.ZERO
 	remove_from_group(GROUP)
 	collision_layer = 0
+	_agent.avoidance_enabled = false
 	_flash_left = 0.0
 	set_highlighted(false)
 	died.emit()
@@ -489,6 +659,7 @@ func revive(point: Vector3) -> void:
 	is_dead = false
 	global_position = point
 	collision_layer = _alive_collision_layer
+	_agent.avoidance_enabled = true
 	add_to_group(GROUP)
 	_cooldown_left = 0.0
 	_set_attack_phase(AttackPhase.NONE, 0.0)

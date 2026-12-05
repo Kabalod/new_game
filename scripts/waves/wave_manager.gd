@@ -5,6 +5,9 @@ extends Node
 
 enum State { PAUSE, SPAWNING, FIGHTING }
 
+## How many random spots to try before giving up and using the spawn point itself.
+const SPAWN_ATTEMPTS: int = 20
+
 signal wave_started(number: int, is_boss: bool)
 signal wave_cleared(number: int)
 
@@ -83,13 +86,34 @@ func _start_wave() -> void:
 	wave_started.emit(wave_number, wave.is_boss)
 
 
+## A random spot near the spawn point that no other unit stands on (bodies must not overlap).
+## If the area is crowded, the radius grows a little with every try.
+func _find_spawn_spot(radius: float) -> Vector3:
+	var center: Vector3 = spawn_point.global_position
+	for attempt: int in SPAWN_ATTEMPTS:
+		var reach: float = spawn_radius + attempt * 0.25
+		var offset := Vector2.from_angle(randf() * TAU) * randf() * reach
+		var spot: Vector3 = center + Vector3(offset.x, 0.0, offset.y)
+		if _is_spot_free(spot, radius):
+			return spot
+	return center
+
+
+func _is_spot_free(spot: Vector3, radius: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
+		var unit: Unit = node as Unit
+		var flat := Vector2(unit.global_position.x - spot.x, unit.global_position.z - spot.z)
+		if flat.length() < unit.data.body_radius + radius + 0.05:
+			return false
+	return true
+
+
 func _spawn_enemy(scene: PackedScene) -> void:
 	var enemy: Unit = scene.instantiate()
 	enemy.health_multiplier = wave_set.get_health_multiplier(wave_number)
 	enemy.damage_multiplier = wave_set.get_damage_multiplier(wave_number)
-	var offset := Vector2.from_angle(randf() * TAU) * randf() * spawn_radius
 	enemies_root.add_child(enemy, true)
-	enemy.global_position = spawn_point.global_position + Vector3(offset.x, 0.0, offset.y)
+	enemy.global_position = _find_spawn_spot(enemy.data.body_radius)
 	_alive += 1
 	enemy.tree_exited.connect(func() -> void: _alive -= 1)
 	var ai: EnemyAI = enemy.get_node_or_null("EnemyAI") as EnemyAI

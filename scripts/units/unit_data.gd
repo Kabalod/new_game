@@ -42,6 +42,8 @@ extends Resource
 @export var projectile_scene: PackedScene
 ## Meters per second.
 @export_range(1.0, 100.0, 0.5) var projectile_speed: float = 14.0
+## Magic attack: armor doesn't lower its damage.
+@export var attack_is_magic: bool = false
 
 @export_group("AI")
 ## Enemies notice a hostile unit closer than this and start attacking it.

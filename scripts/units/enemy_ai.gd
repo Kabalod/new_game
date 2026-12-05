@@ -22,6 +22,12 @@ var _think_left: float = 0.0
 func _ready() -> void:
 	_unit = get_parent() as Unit
 	assert(_unit != null, "EnemyAI must be a direct child of a Unit")
+	# Home is read one frame later: spawners set the position right after adding the unit.
+	_set_home.call_deferred()
+	_unit.order_changed.connect(_on_order_changed)
+
+
+func _set_home() -> void:
 	_home = _unit.global_position
 
 
@@ -47,13 +53,18 @@ func _physics_process(delta: float) -> void:
 	if _ignore_left <= 0.0:
 		var target: Unit = _unit.find_nearest_hostile(_unit.data.acquire_range)
 		if target != null:
-			_chase_origin = _unit.global_position
 			_unit.order_attack(target)
 			return
 	if _unit.current_order == Unit.Order.STOP and _unit.find_nearest_hostile(_unit.data.attack_range) == null:
 		var destination: Vector3 = _goal if _has_goal else _home
 		if _unit.global_position.distance_to(destination) > 1.0:
 			_resume()
+
+
+## Any attack order (ours or from outside) starts a chase from where the unit stands now.
+func _on_order_changed(order: Unit.Order) -> void:
+	if order == Unit.Order.ATTACK:
+		_chase_origin = _unit.global_position
 
 
 func _resume() -> void:

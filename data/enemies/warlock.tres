@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="1_0fu11"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_s0scs"]
+
+[resource]
+script = ExtResource("2_s0scs")
+display_name = "Колдун"
+max_health = 120.0
+body_radius = 0.35
+xp_reward = 50.0
+gold_reward = 16
+move_speed = 2.9
+turn_speed = 400.0
+attack_damage = 16.0
+attack_range = 7.0
+attack_cooldown = 2.2
+attack_point = 0.5
+attack_backswing = 0.4
+projectile_scene = ExtResource("1_0fu11")
+projectile_speed = 11.0
+attack_is_magic = true
+acquire_range = 8.5

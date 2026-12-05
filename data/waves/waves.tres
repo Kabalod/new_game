@@ -1,90 +1,102 @@
 [gd_resource type="Resource" script_class="WaveSet" format=3]
 
-[ext_resource type="Script" path="res://scripts/waves/wave_set.gd" id="1_omj6f"]
-[ext_resource type="Script" path="res://scripts/waves/wave_data.gd" id="2_6whyu"]
-[ext_resource type="Script" path="res://scripts/waves/wave_entry.gd" id="3_xuhlq"]
-[ext_resource type="PackedScene" path="res://scenes/units/enemy_grunt.tscn" id="4_yliw6"]
-[ext_resource type="PackedScene" path="res://scenes/units/enemy_runner.tscn" id="5_8n488"]
-[ext_resource type="PackedScene" path="res://scenes/units/enemy_archer.tscn" id="6_x6s1f"]
-[ext_resource type="PackedScene" path="res://scenes/units/enemy_ogre.tscn" id="7_qsxbm"]
+[ext_resource type="Script" path="res://scripts/waves/wave_set.gd" id="1_6whyu"]
+[ext_resource type="Script" path="res://scripts/waves/wave_data.gd" id="2_xuhlq"]
+[ext_resource type="Script" path="res://scripts/waves/wave_entry.gd" id="3_yliw6"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_grunt.tscn" id="4_8n488"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_runner.tscn" id="5_x6s1f"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_archer.tscn" id="6_qsxbm"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_warlock.tscn" id="7_t15o0"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_ogre.tscn" id="8_idisg"]
 
-[sub_resource type="Resource" id="Resource_t15o0"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("4_yliw6")
+[sub_resource type="Resource" id="Resource_r5w0b"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("4_8n488")
 count = 6
 interval = 1.2
 
-[sub_resource type="Resource" id="Resource_idisg"]
-script = ExtResource("2_6whyu")
-entries = Array[ExtResource("3_xuhlq")]([SubResource("Resource_t15o0")])
-
-[sub_resource type="Resource" id="Resource_r5w0b"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("4_yliw6")
-
 [sub_resource type="Resource" id="Resource_6v800"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("5_8n488")
-interval = 0.5
+script = ExtResource("2_xuhlq")
+entries = Array[ExtResource("3_yliw6")]([SubResource("Resource_r5w0b")])
 
 [sub_resource type="Resource" id="Resource_pr86q"]
-script = ExtResource("2_6whyu")
-entries = Array[ExtResource("3_xuhlq")]([SubResource("Resource_r5w0b"), SubResource("Resource_6v800")])
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("4_8n488")
 
 [sub_resource type="Resource" id="Resource_3e2lm"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("4_yliw6")
-count = 6
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("5_x6s1f")
+interval = 0.5
 
 [sub_resource type="Resource" id="Resource_3fiqc"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("6_x6s1f")
-count = 4
+script = ExtResource("2_xuhlq")
+entries = Array[ExtResource("3_yliw6")]([SubResource("Resource_pr86q"), SubResource("Resource_3e2lm")])
 
 [sub_resource type="Resource" id="Resource_rwv8k"]
-script = ExtResource("2_6whyu")
-entries = Array[ExtResource("3_xuhlq")]([SubResource("Resource_3e2lm"), SubResource("Resource_3fiqc")])
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("4_8n488")
+count = 6
 
 [sub_resource type="Resource" id="Resource_ibxbo"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("5_8n488")
-count = 8
-interval = 0.4
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("6_qsxbm")
+count = 4
 
 [sub_resource type="Resource" id="Resource_ffdo5"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("6_x6s1f")
-interval = 0.8
+script = ExtResource("2_xuhlq")
+entries = Array[ExtResource("3_yliw6")]([SubResource("Resource_rwv8k"), SubResource("Resource_ibxbo")])
 
 [sub_resource type="Resource" id="Resource_6kexw"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("4_yliw6")
-count = 4
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("4_8n488")
+interval = 0.8
 
 [sub_resource type="Resource" id="Resource_7edt2"]
-script = ExtResource("2_6whyu")
-entries = Array[ExtResource("3_xuhlq")]([SubResource("Resource_ibxbo"), SubResource("Resource_ffdo5"), SubResource("Resource_6kexw")])
-
-[sub_resource type="Resource" id="Resource_rnp6d"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("4_yliw6")
-count = 4
-
-[sub_resource type="Resource" id="Resource_mj4sk"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("7_qsxbm")
-count = 1
-
-[sub_resource type="Resource" id="Resource_n0ybx"]
-script = ExtResource("3_xuhlq")
-enemy_scene = ExtResource("6_x6s1f")
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("7_t15o0")
 count = 3
 
+[sub_resource type="Resource" id="Resource_rnp6d"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("5_x6s1f")
+count = 6
+interval = 0.4
+
+[sub_resource type="Resource" id="Resource_mj4sk"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("6_qsxbm")
+count = 3
+interval = 0.8
+
+[sub_resource type="Resource" id="Resource_n0ybx"]
+script = ExtResource("2_xuhlq")
+entries = Array[ExtResource("3_yliw6")]([SubResource("Resource_6kexw"), SubResource("Resource_7edt2"), SubResource("Resource_rnp6d"), SubResource("Resource_mj4sk")])
+
 [sub_resource type="Resource" id="Resource_lx6ab"]
-script = ExtResource("2_6whyu")
-entries = Array[ExtResource("3_xuhlq")]([SubResource("Resource_rnp6d"), SubResource("Resource_mj4sk"), SubResource("Resource_n0ybx")])
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("4_8n488")
+count = 4
+
+[sub_resource type="Resource" id="Resource_4644d"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("8_idisg")
+count = 1
+
+[sub_resource type="Resource" id="Resource_r4qlg"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("6_qsxbm")
+count = 3
+
+[sub_resource type="Resource" id="Resource_0aynv"]
+script = ExtResource("3_yliw6")
+enemy_scene = ExtResource("7_t15o0")
+count = 2
+
+[sub_resource type="Resource" id="Resource_yedq4"]
+script = ExtResource("2_xuhlq")
+entries = Array[ExtResource("3_yliw6")]([SubResource("Resource_lx6ab"), SubResource("Resource_4644d"), SubResource("Resource_r4qlg"), SubResource("Resource_0aynv")])
 is_boss = true
 
 [resource]
-script = ExtResource("1_omj6f")
-waves = Array[ExtResource("2_6whyu")]([SubResource("Resource_idisg"), SubResource("Resource_pr86q"), SubResource("Resource_rwv8k"), SubResource("Resource_7edt2"), SubResource("Resource_lx6ab")])
+script = ExtResource("1_6whyu")
+waves = Array[ExtResource("2_xuhlq")]([SubResource("Resource_6v800"), SubResource("Resource_3fiqc"), SubResource("Resource_ffdo5"), SubResource("Resource_n0ybx"), SubResource("Resource_yedq4")])
