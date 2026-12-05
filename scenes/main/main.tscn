@@ -1,29 +1,40 @@
 [gd_scene format=3]
 
-[sub_resource type="PlaneMesh" id="PlaneMesh_vom5j"]
-size = Vector2(20, 20)
+[ext_resource type="PackedScene" path="res://scenes/levels/test_level.tscn" id="1_ow5a4"]
+[ext_resource type="PackedScene" path="res://scenes/units/hero.tscn" id="2_hujxm"]
+[ext_resource type="Script" path="res://scripts/units/unit.gd" id="3_yyfjg"]
+[ext_resource type="Resource" path="res://data/heroes/hero.tres" id="4_b1x3f"]
+[ext_resource type="Script" path="res://scripts/core/player_controller.gd" id="5_a8run"]
+[ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_hyk8p"]
+[node name="Main" type="Node3D" unique_id=453076835]
 
-[node name="Main" type="Node3D" unique_id=146960330]
+[node name="TestLevel" type="Node3D" parent="." unique_id=1823106505 instance=ExtResource("1_ow5a4")]
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1216268458]
-transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 10, 8)
+[node name="Hero" type="CharacterBody3D" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+collision_layer = 4
+collision_mask = 6
+motion_mode = 1
+script = ExtResource("3_yyfjg")
+data = ExtResource("4_b1x3f")
 
-[node name="Sun" type="DirectionalLight3D" parent="." unique_id=172091984]
-transform = Transform3D(0.8660254, -0.38302222, 0.32139382, 0, 0.64278764, 0.76604444, -0.5, -0.66341394, 0.5566704, 0, 0, 0)
-shadow_enabled = true
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1242462452]
+transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 16, 13)
+fov = 50.0
 
-[node name="Ground" type="MeshInstance3D" parent="." unique_id=607707866]
-mesh = SubResource("PlaneMesh_vom5j")
+[node name="Effects" type="Node3D" parent="." unique_id=1695478401]
 
-[node name="Capsule" type="MeshInstance3D" parent="." unique_id=1491760150]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
-mesh = SubResource("CapsuleMesh_hyk8p")
+[node name="PlayerController" type="Node" parent="." unique_id=1706700486 node_paths=PackedStringArray("camera", "hero", "effects_root")]
+script = ExtResource("5_a8run")
+camera = NodePath("../Camera3D")
+hero = NodePath("../Hero")
+click_marker_scene = ExtResource("6_ouso4")
+effects_root = NodePath("../Effects")
 
-[node name="Info" type="Label" parent="." unique_id=1701128590]
+[node name="Hint" type="Label" parent="." unique_id=1192451905]
 offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "Placeholder scene: web build OK (replaced in ROADMAP 1.1)"
+text = "RMB: move"

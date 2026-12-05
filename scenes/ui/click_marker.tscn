@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/click_marker.gd" id="1_gtbj0"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bp66y"]
+shading_mode = 0
+albedo_color = Color(0.2, 1, 0.3, 1)
+
+[sub_resource type="TorusMesh" id="TorusMesh_slnnn"]
+material = SubResource("StandardMaterial3D_bp66y")
+inner_radius = 0.35
+outer_radius = 0.5
+
+[node name="ClickMarker" type="Node3D" unique_id=1883809478]
+script = ExtResource("1_gtbj0")
+
+[node name="Ring" type="MeshInstance3D" parent="." unique_id=407167294]
+cast_shadow = 0
+mesh = SubResource("TorusMesh_slnnn")

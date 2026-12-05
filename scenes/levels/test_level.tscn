@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="Environment_3hp5k"]
+background_mode = 1
+background_color = Color(0.12, 0.13, 0.16, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.62, 0.7, 1)
+ambient_light_energy = 0.5
+
+[sub_resource type="NavigationMesh" id="NavigationMesh_jbqir"]
+vertices = PackedVector3Array(-19.5, 0.3, -3.25, -6.5, 0.3, -3.25, -6.5, 0.3, -5.25, -6, 0.3, -5.5, -6, 0.3, -19.5, -19.5, 0.3, -19.5, -3.5, 0.3, -5.5, -3.25, 0.3, -4.75, 0.5, 0.3, -5, 0.5, 0.3, -7.25, 2.75, 0.3, -7.5, 2.75, 0.3, -19.5, 5.5, 0.3, -7.5, 5.5, 0.3, -19.5, 7.5, 0.3, -7.5, 7.75, 0.3, -6, 19.5, 0.3, -6, 19.5, 0.3, -19.5, 1.5, 2.3, -6.5, 1.5, 2.3, -5.5, 6.5, 2.3, -5.5, 6.5, 2.3, -6.5, 7.25, 0.3, -4.25, 5.75, 0.3, -4.25, 6, 0.3, 2, 8, 0.3, 2, 7.75, 0.3, -4.75, 8.25, 0.3, 4, 19.5, 0.3, 4, 0.75, 0.3, -4.25, -3.25, 0.3, 1.25, 4.25, 0.3, 2, -4, 0.3, 1.75, 4, 0.3, 2.75, -5.5, 2.3, -4.5, -5.5, 2.3, 0.5, -4.5, 2.3, 0.5, -4.5, 2.3, -4.5, -19.5, 0.3, -0.5, -6.5, 0.3, -0.5, -6.5, 0.3, 1.25, -19.5, 0.3, 19.5, -6.75, 0.3, 19.5, 4, 0.3, 6, -6.25, 0.3, 1.75, 6, 0.3, 19.5, 6, 0.3, 6.25, 5, 2.3, 3, 5, 2.3, 5, 7, 2.3, 5, 7, 2.3, 3, 8.25, 0.3, 5.75, 7.75, 0.3, 6.25, 19.5, 0.3, 19.5)
+polygons = [PackedInt32Array(2, 1, 0), PackedInt32Array(2, 0, 3), PackedInt32Array(3, 0, 4), PackedInt32Array(4, 0, 5), PackedInt32Array(7, 6, 8), PackedInt32Array(8, 6, 9), PackedInt32Array(11, 10, 9), PackedInt32Array(6, 3, 9), PackedInt32Array(9, 3, 4), PackedInt32Array(9, 4, 11), PackedInt32Array(11, 13, 10), PackedInt32Array(10, 13, 12), PackedInt32Array(16, 15, 14), PackedInt32Array(14, 12, 13), PackedInt32Array(16, 14, 17), PackedInt32Array(17, 14, 13), PackedInt32Array(21, 20, 18), PackedInt32Array(18, 20, 19), PackedInt32Array(23, 22, 24), PackedInt32Array(24, 22, 25), PackedInt32Array(26, 15, 25), PackedInt32Array(25, 15, 27), PackedInt32Array(27, 15, 28), PackedInt32Array(28, 15, 16), PackedInt32Array(25, 22, 26), PackedInt32Array(8, 29, 7), PackedInt32Array(7, 29, 30), PackedInt32Array(23, 24, 31), PackedInt32Array(33, 32, 30), PackedInt32Array(31, 33, 23), PackedInt32Array(23, 33, 29), PackedInt32Array(29, 33, 30), PackedInt32Array(37, 36, 34), PackedInt32Array(34, 36, 35), PackedInt32Array(0, 1, 38), PackedInt32Array(38, 1, 39), PackedInt32Array(39, 40, 38), PackedInt32Array(38, 40, 42), PackedInt32Array(38, 42, 41), PackedInt32Array(32, 33, 43), PackedInt32Array(32, 43, 44), PackedInt32Array(44, 43, 42), PackedInt32Array(42, 43, 45), PackedInt32Array(45, 43, 46), PackedInt32Array(42, 40, 44), PackedInt32Array(50, 49, 47), PackedInt32Array(47, 49, 48), PackedInt32Array(51, 27, 28), PackedInt32Array(51, 28, 52), PackedInt32Array(52, 28, 53), PackedInt32Array(52, 53, 45), PackedInt32Array(45, 46, 52)]
+geometry_parsed_geometry_type = 1
+geometry_collision_mask = 3
+agent_height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_yautc"]
+albedo_color = Color(0.36, 0.45, 0.3, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fr1um"]
+material = SubResource("StandardMaterial3D_yautc")
+size = Vector3(40, 0.2, 40)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_v45ci"]
+size = Vector3(40, 0.2, 40)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_48ne7"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6xh4u"]
+material = SubResource("StandardMaterial3D_48ne7")
+size = Vector3(2, 2, 6)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_cyt5c"]
+size = Vector3(2, 2, 6)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_7x1jh"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_hfwtw"]
+material = SubResource("StandardMaterial3D_7x1jh")
+size = Vector3(6, 2, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_2mu0v"]
+size = Vector3(6, 2, 2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_jmx14"]
+albedo_color = Color(0.55, 0.5, 0.45, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eaa0b"]
+material = SubResource("StandardMaterial3D_jmx14")
+size = Vector3(3, 2, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_a5rnb"]
+size = Vector3(3, 2, 3)
+
+[node name="TestLevel" type="Node3D" unique_id=1823106505]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1507716230]
+environment = SubResource("Environment_3hp5k")
+
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=29299149]
+transform = Transform3D(0.81915206, -0.46984634, 0.32898995, 0, 0.57357645, 0.81915206, -0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
+shadow_enabled = true
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=45579617]
+navigation_mesh = SubResource("NavigationMesh_jbqir")
+
+[node name="Ground" type="StaticBody3D" parent="NavigationRegion3D" unique_id=707686413]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/Ground" unique_id=2040273253]
+mesh = SubResource("BoxMesh_fr1um")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Ground" unique_id=400002059]
+shape = SubResource("BoxShape3D_v45ci")
+
+[node name="Obstacle1" type="StaticBody3D" parent="NavigationRegion3D" unique_id=830304100]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 1, -2)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/Obstacle1" unique_id=1945278100]
+mesh = SubResource("BoxMesh_6xh4u")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Obstacle1" unique_id=1201841472]
+shape = SubResource("BoxShape3D_cyt5c")
+
+[node name="Obstacle2" type="StaticBody3D" parent="NavigationRegion3D" unique_id=1211335430]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 1, -6)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/Obstacle2" unique_id=1911376382]
+mesh = SubResource("BoxMesh_hfwtw")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Obstacle2" unique_id=1305130145]
+shape = SubResource("BoxShape3D_2mu0v")
+
+[node name="Obstacle3" type="StaticBody3D" parent="NavigationRegion3D" unique_id=1922502318]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 1, 4)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Mesh" type="MeshInstance3D" parent="NavigationRegion3D/Obstacle3" unique_id=197954237]
+mesh = SubResource("BoxMesh_eaa0b")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Obstacle3" unique_id=1006189164]
+shape = SubResource("BoxShape3D_a5rnb")
