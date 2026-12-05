@@ -1,0 +1,37 @@
+---
+description: Core rules for this Godot 4 project (full version in AGENTS.md)
+globs:
+alwaysApply: true
+---
+
+# Правила проекта (кратко; полная версия в AGENTS.md)
+
+Перед работой прочитай `AGENTS.md`. Описание игры: `docs/GDD.md`, план: `docs/ROADMAP.md`.
+
+## Движок
+- Только **Godot 4.7** и **GDScript 4**. Код в стиле Godot 3 запрещён:
+  - `yield` → `await`
+  - `connect("sig", self, "m")` → `sig.connect(m)`; `emit_signal("x")` → `x.emit()`
+  - `export`/`onready`/`tool` → `@export`/`@onready`/`@tool`; `setget` → `set:`/`get:`
+  - `KinematicBody` → `CharacterBody3D` (`velocity` как свойство, `move_and_slide()` без аргументов)
+  - `Spatial` → `Node3D`; `MeshInstance`/`Camera`/`Area`/`RayCast` → `...3D`; `translation` → `position`
+  - `Navigation`/`get_simple_path` → `NavigationRegion3D` + `NavigationAgent3D`
+  - `instance()` → `instantiate()`; `change_scene` → `change_scene_to_file`
+  - `Pool*Array` → `Packed*Array`; `rand_range`/`deg2rad` → `randf_range`/`deg_to_rad`
+  - `BUTTON_RIGHT` → `MOUSE_BUTTON_RIGHT`; `File`/`Directory` → `FileAccess`/`DirAccess`; узел `Tween` → `create_tween()`
+- **Статическая типизация** везде, где возможно (переменные, параметры, return, `Array[T]`).
+
+## Архитектура
+- Игровые параметры (урон, HP, цены, волны) хранить в **Resource-файлах в `data/`**, а не в коде.
+- Связь между системами **через сигналы** («вызов вниз, сигнал вверх»). Без абсолютных путей к узлам и жёстких зависимостей.
+
+## Безопасность
+- **Никогда не редактировать `.godot/` и `*.import`.**
+- `.tscn`/`.tres` править аккуратно: не ломать `uid`, `ext_resource`/`sub_resource` id и пути. Если сомневаешься, объясни, что сделать руками в редакторе.
+
+## Процесс
+- Одна задача за раз, небольшие изменения.
+- Перед крупным изменением кратко описать план и **дождаться «ок»**.
+- После каждого изменения написать, **как проверить в игре** (что запустить, что нажать, что увидеть).
+- Коммиты на **английском**, коротко. Пояснения владельцу на **русском, простым языком**.
+- Не хватает данных? Спроси (см. пометки `РЕШИТЬ:` в GDD), не выдумывай.

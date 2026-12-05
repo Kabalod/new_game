@@ -1,0 +1,24 @@
+# Godot 4
+.godot/
+*.tmp
+*.translation
+
+# Export builds
+/build/
+/builds/
+/export/
+*.exe
+*.pck
+*.x86_64
+*.zip
+*.dmg
+
+# Godot export credentials (never commit)
+.godot/export_credentials.cfg
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
