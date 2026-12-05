@@ -2,22 +2,16 @@
 
 [ext_resource type="PackedScene" path="res://scenes/levels/test_level.tscn" id="1_ow5a4"]
 [ext_resource type="PackedScene" path="res://scenes/units/hero.tscn" id="2_hujxm"]
-[ext_resource type="Script" path="res://scripts/units/unit.gd" id="3_yyfjg"]
-[ext_resource type="Resource" path="res://data/heroes/hero.tres" id="4_b1x3f"]
 [ext_resource type="Script" path="res://scripts/core/player_controller.gd" id="5_a8run"]
+[ext_resource type="Script" path="res://scripts/ui/escape_to_menu.gd" id="5_gf1f2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
-[node name="TestLevel" type="Node3D" parent="." unique_id=1823106505 instance=ExtResource("1_ow5a4")]
+[node name="TestLevel" parent="." unique_id=1823106505 instance=ExtResource("1_ow5a4")]
 
-[node name="Hero" type="CharacterBody3D" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
+[node name="Hero" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
-collision_layer = 4
-collision_mask = 6
-motion_mode = 1
-script = ExtResource("3_yyfjg")
-data = ExtResource("4_b1x3f")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1242462452]
 transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 16, 13)
@@ -37,4 +31,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "RMB: move"
+text = "RMB: move    Esc: menu"
+
+[node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
+script = ExtResource("5_gf1f2")

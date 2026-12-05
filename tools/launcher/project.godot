@@ -10,6 +10,7 @@ run/main_scene="res://launcher.tscn"
 config/icon="res://icon.svg"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="NewGameLauncher"
+run/low_processor_mode=true
 
 [display]
 

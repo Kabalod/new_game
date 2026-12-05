@@ -59,6 +59,9 @@ jobs:
           set -e
           GODOT="$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64"
           mkdir -p build/windows build/linux build/launcher dist
+          # Write the build number into the game (shown in the main menu corner).
+          sed -i "s/^\[application\]$/[application]\n\nconfig\/version=\"build-${{ github.run_number }}\"/" project.godot
+          grep -n 'config/version' project.godot
           "$GODOT" --headless --import || true
           "$GODOT" --headless --export-release "Windows" build/windows/NewGame.exe
           "$GODOT" --headless --export-release "Linux" build/linux/NewGame.x86_64

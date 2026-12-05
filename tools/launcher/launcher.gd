@@ -2,6 +2,8 @@ extends Control
 ## Launcher: finds the newest game build in GitHub Releases, downloads it,
 ## unpacks it into the user folder and starts the game.
 ## Windows: files live in %APPDATA%\NewGameLauncher.
+## On Windows it lives in the system tray (notification area): closing the
+## window or pressing Play hides it there, and it keeps checking for updates.
 
 const REPO: String = "Kabalod/new_game"
 const RELEASES_URL: String = "https://api.github.com/repos/%s/releases?per_page=30"
@@ -10,6 +12,10 @@ const STATE_PATH: String = "user://installed.json"
 const GAME_DIR: String = "user://game"
 const DOWNLOAD_PATH: String = "user://download.zip"
 const HEADERS: PackedStringArray = ["User-Agent: NewGameLauncher", "Accept: application/vnd.github+json"]
+## Local port used to make sure only one launcher runs at a time.
+const INSTANCE_PORT: int = 47631
+
+enum TrayItem { OPEN, PLAY, CHECK, QUIT }
 
 @onready var _versions_label: Label = %VersionsLabel
 @onready var _notes_label: Label = %NotesLabel
@@ -19,14 +25,23 @@ const HEADERS: PackedStringArray = ["User-Agent: NewGameLauncher", "Accept: appl
 @onready var _check_button: Button = %CheckButton
 @onready var _api_request: HTTPRequest = %ApiRequest
 @onready var _download_request: HTTPRequest = %DownloadRequest
+@onready var _tray: StatusIndicator = %Tray
+@onready var _tray_menu: PopupMenu = %TrayMenu
+@onready var _check_timer: Timer = %CheckTimer
 
 var _installed_tag: String = ""
 var _latest_tag: String = ""
 var _pending_tag: String = ""
 var _busy: bool = false
+var _tray_supported: bool = false
+var _instance_server: TCPServer = TCPServer.new()
 
 
 func _ready() -> void:
+	if not _claim_single_instance():
+		return
+	_setup_tray()
+	_check_timer.timeout.connect(check_for_updates)
 	_api_request.request_completed.connect(_on_releases_received)
 	_download_request.request_completed.connect(_on_download_completed)
 	_play_button.pressed.connect(_on_play_pressed)
@@ -38,6 +53,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	# Another launcher was started: it asks us to show the window.
+	if _instance_server.is_listening() and _instance_server.is_connection_available():
+		_instance_server.take_connection().disconnect_from_host()
+		_show_window()
 	if _pending_tag.is_empty():
 		return
 	var total: int = _download_request.get_body_size()
@@ -171,7 +190,74 @@ func _on_play_pressed() -> void:
 	if pid == -1:
 		_fail("Не удалось запустить игру.")
 		return
+	if _tray_supported:
+		_hide_to_tray()
+	else:
+		get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	# Window close button: hide to the tray instead of quitting.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _tray_supported:
+		_hide_to_tray()
+
+
+## Returns false (and quits) if another launcher is already running.
+func _claim_single_instance() -> bool:
+	if _instance_server.listen(INSTANCE_PORT, "127.0.0.1") == OK:
+		return true
+	# Port is busy: another launcher is running. Ask it to show itself.
+	var peer := StreamPeerTCP.new()
+	if peer.connect_to_host("127.0.0.1", INSTANCE_PORT) == OK:
+		for i: int in 20:
+			peer.poll()
+			if peer.get_status() != StreamPeerTCP.STATUS_CONNECTING:
+				break
+			OS.delay_msec(25)
+		peer.disconnect_from_host()
 	get_tree().quit()
+	return false
+
+
+func _setup_tray() -> void:
+	_tray_supported = DisplayServer.has_feature(DisplayServer.FEATURE_STATUS_INDICATOR)
+	_tray.visible = _tray_supported
+	if not _tray_supported:
+		return
+	get_tree().auto_accept_quit = false
+	_tray_menu.add_item("Открыть", TrayItem.OPEN)
+	_tray_menu.add_item("Играть", TrayItem.PLAY)
+	_tray_menu.add_item("Проверить обновления", TrayItem.CHECK)
+	_tray_menu.add_separator()
+	_tray_menu.add_item("Выход", TrayItem.QUIT)
+	_tray_menu.id_pressed.connect(_on_tray_item)
+
+
+func _on_tray_item(id: int) -> void:
+	match id:
+		TrayItem.OPEN:
+			_show_window()
+		TrayItem.PLAY:
+			_on_play_pressed()
+		TrayItem.CHECK:
+			check_for_updates()
+		TrayItem.QUIT:
+			get_tree().quit()
+
+
+func _hide_to_tray() -> void:
+	get_window().hide()
+	if get_window().visible:
+		# Fallback if the main window cannot be hidden.
+		get_window().mode = Window.MODE_MINIMIZED
+
+
+func _show_window() -> void:
+	get_window().show()
+	if get_window().mode == Window.MODE_MINIMIZED:
+		get_window().mode = Window.MODE_WINDOWED
+	get_window().grab_focus()
+	DisplayServer.window_move_to_foreground()
 
 
 func _fail(text: String) -> void:
@@ -185,6 +271,9 @@ func _set_busy(busy: bool) -> void:
 	_busy = busy
 	_check_button.disabled = busy
 	_play_button.disabled = busy or not _is_installed(_installed_tag)
+	if _tray_supported:
+		_tray_menu.set_item_disabled(_tray_menu.get_item_index(TrayItem.PLAY), _play_button.disabled)
+		_tray_menu.set_item_disabled(_tray_menu.get_item_index(TrayItem.CHECK), busy)
 	_versions_label.text = "Установлена: %s    Последняя: %s" % [
 		_installed_tag if not _installed_tag.is_empty() else "нет",
 		_latest_tag if not _latest_tag.is_empty() else "?",
@@ -193,6 +282,9 @@ func _set_busy(busy: bool) -> void:
 
 func _set_status(text: String) -> void:
 	_status_label.text = text
+	if _tray_supported:
+		# Windows limits tray tooltips to ~127 characters.
+		_tray.tooltip = ("New Game: " + text.get_slice("\n", 0)).left(120)
 	print("[launcher] ", text.replace("\n", " "))
 
 

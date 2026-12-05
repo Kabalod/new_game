@@ -1,10 +1,11 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://launcher.gd" id="1_4emaf"]
+[ext_resource type="Texture2D" path="res://icon.svg" id="2_cvfd6"]
 
 [node name="Launcher" type="Control" unique_id=1490175347]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1_4emaf")
@@ -91,14 +92,21 @@ text = "Проверить обновления"
 unique_name_in_owner = true
 timeout = 20.0
 
-[node name="@Timer@2" type="Timer" parent="ApiRequest" unique_id=565310643]
-one_shot = true
-ignore_time_scale = true
-
 [node name="DownloadRequest" type="HTTPRequest" parent="." unique_id=1932655694]
 unique_name_in_owner = true
 download_chunk_size = 262144
 
-[node name="@Timer@3" type="Timer" parent="DownloadRequest" unique_id=199257724]
-one_shot = true
-ignore_time_scale = true
+[node name="TrayMenu" type="PopupMenu" parent="." unique_id=765034514]
+unique_name_in_owner = true
+
+[node name="Tray" type="StatusIndicator" parent="." unique_id=1146450479]
+unique_name_in_owner = true
+tooltip = "New Game"
+icon = ExtResource("2_cvfd6")
+menu = NodePath("../TrayMenu")
+visible = false
+
+[node name="CheckTimer" type="Timer" parent="." unique_id=821507038]
+unique_name_in_owner = true
+wait_time = 300.0
+autostart = true
