@@ -29,7 +29,7 @@ func order_stop() -> void:
 	velocity = Vector3.ZERO
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not _is_moving:
 		return
 	if _agent.is_navigation_finished():
@@ -41,5 +41,19 @@ func _physics_process(_delta: float) -> void:
 	direction.y = 0.0
 	if direction.length_squared() < 0.0001:
 		return
-	velocity = direction.normalized() * data.move_speed
+	direction = direction.normalized()
+	var angle_left: float = _turn_towards(direction, delta)
+	if angle_left > deg_to_rad(data.max_move_angle):
+		velocity = Vector3.ZERO
+		return
+	velocity = direction * data.move_speed
 	move_and_slide()
+
+
+## Turns the unit toward `direction` (flat, normalized) no faster than turn_speed.
+## Returns how many radians are still left to turn.
+## The unit's front is -Z, the Godot convention.
+func _turn_towards(direction: Vector3, delta: float) -> float:
+	var target_angle: float = atan2(-direction.x, -direction.z)
+	rotation.y = rotate_toward(rotation.y, target_angle, deg_to_rad(data.turn_speed) * delta)
+	return absf(angle_difference(rotation.y, target_angle))

@@ -5,3 +5,6 @@
 [resource]
 script = ExtResource("1_c5hu6")
 display_name = "Hero"
+move_speed = 5.0
+turn_speed = 450.0
+max_move_angle = 60.0
