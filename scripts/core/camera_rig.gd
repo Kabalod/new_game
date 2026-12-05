@@ -25,6 +25,10 @@ extends Node3D
 ## How fast the zoom catches up with the wheel: bigger = snappier.
 @export var zoom_smoothing: float = 10.0
 
+@export_group("Centering")
+## What the "camera_center" action (Space) jumps to; usually the hero.
+@export var center_target: Node3D
+
 @export_group("Limits")
 ## Area (X and Z on the ground) the look point cannot leave.
 @export var bounds: Rect2 = Rect2(-20.0, -20.0, 40.0, 40.0)
@@ -47,7 +51,11 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("camera_zoom_in"):
+	if event.is_action_pressed("camera_center"):
+		if center_target != null:
+			focus_on(center_target.global_position)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("camera_zoom_in"):
 		_target_zoom = clampf(_target_zoom - zoom_step, zoom_min, zoom_max)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("camera_zoom_out"):

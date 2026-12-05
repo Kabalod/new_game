@@ -14,8 +14,9 @@
 [node name="Hero" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
 
-[node name="CameraRig" type="Node3D" parent="." unique_id=1242462460]
+[node name="CameraRig" type="Node3D" parent="." unique_id=1242462460 node_paths=PackedStringArray("center_target")]
 script = ExtResource("7_camrig")
+center_target = NodePath("../Hero")
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=1242462452]
 transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 15.76, 12.31)
@@ -35,7 +36,7 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "RMB: move    Arrows / screen edge: camera    Wheel: zoom    Esc: menu"
+text = "RMB: move    Arrows / screen edge: camera    Wheel: zoom    Space: center on hero    Esc: menu"
 
 [node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
 script = ExtResource("5_gf1f2")
