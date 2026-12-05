@@ -2,6 +2,8 @@
 
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_3qr3m"]
 [ext_resource type="Resource" path="res://data/heroes/hero.tres" id="2_yj61j"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_5rv04"]
 radius = 0.4
@@ -28,6 +30,7 @@ collision_mask = 6
 motion_mode = 1
 script = ExtResource("1_3qr3m")
 data = ExtResource("2_yj61j")
+free_on_death = false
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1710924737]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
@@ -45,3 +48,14 @@ mesh = SubResource("BoxMesh_nose")
 path_desired_distance = 0.5
 target_desired_distance = 0.45
 height = 1.8
+
+[node name="HealthBar" parent="." unique_id=1242804500 instance=ExtResource("3_hpbar")]
+fill_color = Color(0.3, 0.85, 0.3, 1)
+
+[node name="OrderLabel" type="Label3D" parent="." unique_id=1242804501]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+billboard = 1
+no_depth_test = true
+font_size = 40
+outline_size = 8
+script = ExtResource("4_order")

@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
 [ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="7_camrig"]
 [ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="8_dummy"]
+[ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="9_debug"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
@@ -48,7 +49,22 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 16.0
 offset_bottom = 16.0
-text = "RMB: move    Arrows / screen edge: camera    Wheel: zoom    Space: center on hero    Esc: menu"
+text = "RMB: move / attack    S: stop    H: hold    Arrows / screen edge: camera    Wheel: zoom    Space: center    F3: debug    Esc: menu"
+
+[node name="DebugLayer" type="CanvasLayer" parent="." unique_id=1600000001]
+
+[node name="DebugPanel" type="Label" parent="DebugLayer" unique_id=1600000002 node_paths=PackedStringArray("hero")]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 140.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("9_debug")
+hero = NodePath("../../Hero")
 
 [node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
 script = ExtResource("5_gf1f2")

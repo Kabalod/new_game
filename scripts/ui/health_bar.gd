@@ -16,6 +16,7 @@ func _ready() -> void:
 	_fill.color = fill_color
 	# Connected before the Unit's own _ready, so the first health_changed is received.
 	_unit.health_changed.connect(_on_health_changed)
+	_unit.died.connect(queue_free)
 
 
 func _process(_delta: float) -> void:

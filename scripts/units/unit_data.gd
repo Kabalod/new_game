@@ -5,6 +5,10 @@ extends Resource
 
 @export var display_name: String = "Unit"
 @export_range(1.0, 100000.0, 1.0) var max_health: float = 100.0
+## Radius of the unit's body, in meters. Attack range is counted from the body's edge.
+@export_range(0.1, 5.0, 0.05) var body_radius: float = 0.4
+
+@export_group("Movement")
 ## Movement speed in meters per second.
 @export_range(0.5, 20.0, 0.1) var move_speed: float = 5.0
 ## How fast the unit turns, in degrees per second.
@@ -12,3 +16,21 @@ extends Resource
 ## The unit walks only when it faces the path within this angle;
 ## otherwise it first turns on the spot (like in WC3).
 @export_range(5.0, 180.0, 1.0) var max_move_angle: float = 60.0
+
+@export_group("Attack")
+## Damage of one hit.
+@export_range(0.0, 10000.0, 0.5) var attack_damage: float = 10.0
+## Distance from this unit's edge to the target's edge from which it can hit (melee ≈ 0.5–1).
+@export_range(0.1, 30.0, 0.05) var attack_range: float = 0.8
+## Time from one hit to the next, in seconds (WC3 "cooldown").
+@export_range(0.1, 10.0, 0.05) var attack_cooldown: float = 1.5
+## Windup: time from the start of the swing to the hit. A new order during it cancels the hit.
+@export_range(0.0, 5.0, 0.05) var attack_point: float = 0.35
+## Follow-through after the hit. Any new order skips it at once.
+@export_range(0.0, 5.0, 0.05) var attack_backswing: float = 0.5
+
+@export_group("AI")
+## Enemies notice a hostile unit closer than this and start attacking it.
+@export_range(0.0, 50.0, 0.5) var acquire_range: float = 6.0
+## Enemies give up the chase this far from where they stood, and walk back.
+@export_range(1.0, 100.0, 0.5) var leash_range: float = 15.0

@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_3qr3m"]
 [ext_resource type="Resource" path="res://data/enemies/dummy.tres" id="2_dummy"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
+[ext_resource type="Script" path="res://scripts/units/enemy_ai.gd" id="5_ai"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_dummy"]
 radius = 0.45
@@ -29,6 +31,7 @@ collision_mask = 6
 motion_mode = 1
 script = ExtResource("1_3qr3m")
 data = ExtResource("2_dummy")
+team = 1
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1400000002]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
@@ -48,3 +51,14 @@ target_desired_distance = 0.45
 height = 1.8
 
 [node name="HealthBar" parent="." unique_id=1400000006 instance=ExtResource("3_hpbar")]
+
+[node name="OrderLabel" type="Label3D" parent="." unique_id=1400000007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+billboard = 1
+no_depth_test = true
+font_size = 40
+outline_size = 8
+script = ExtResource("4_order")
+
+[node name="EnemyAI" type="Node" parent="." unique_id=1400000008]
+script = ExtResource("5_ai")
