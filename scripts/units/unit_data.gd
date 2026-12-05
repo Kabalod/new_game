@@ -4,6 +4,7 @@ extends Resource
 ## Values live in .tres files in data/, not in code.
 
 @export var display_name: String = "Unit"
+@export_range(1.0, 100000.0, 1.0) var max_health: float = 100.0
 ## Movement speed in meters per second.
 @export_range(0.5, 20.0, 0.1) var move_speed: float = 5.0
 ## How fast the unit turns, in degrees per second.

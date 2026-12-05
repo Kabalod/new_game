@@ -5,16 +5,37 @@ extends CharacterBody3D
 
 ## Emitted when the unit reaches the destination of a move order.
 signal move_finished
+## Emitted whenever health changes (also once at start, so health bars can fill up).
+signal health_changed(current: float, maximum: float)
+## Emitted once when health drops to zero.
+signal died
 
 @export var data: UnitData
 
-@onready var _agent: NavigationAgent3D = $NavigationAgent3D
+var health: float = 0.0
+var is_dead: bool = false
 
 var _is_moving: bool = false
+
+@onready var _agent: NavigationAgent3D = $NavigationAgent3D
 
 
 func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
+	health = data.max_health
+	health_changed.emit(health, data.max_health)
+
+
+## Lowers health; at zero the unit dies (emits `died`).
+func take_damage(amount: float) -> void:
+	if is_dead or amount <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	health_changed.emit(health, data.max_health)
+	if health <= 0.0:
+		is_dead = true
+		order_stop()
+		died.emit()
 
 
 ## Order: walk to a point on the ground.

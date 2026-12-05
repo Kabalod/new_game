@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/escape_to_menu.gd" id="5_gf1f2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
 [ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="7_camrig"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="8_dummy"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
@@ -13,6 +14,17 @@
 
 [node name="Hero" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+
+[node name="Enemies" type="Node3D" parent="." unique_id=1500000001]
+
+[node name="Dummy1" parent="Enemies" unique_id=1500000002 instance=ExtResource("8_dummy")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0, 6)
+
+[node name="Dummy2" parent="Enemies" unique_id=1500000003 instance=ExtResource("8_dummy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, -10)
+
+[node name="Dummy3" parent="Enemies" unique_id=1500000004 instance=ExtResource("8_dummy")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10, 0, -10)
 
 [node name="CameraRig" type="Node3D" parent="." unique_id=1242462460 node_paths=PackedStringArray("center_target")]
 script = ExtResource("7_camrig")
