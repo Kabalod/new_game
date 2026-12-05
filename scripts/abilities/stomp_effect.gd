@@ -8,7 +8,7 @@ extends AbilityEffect
 @export var wave_scene: PackedScene
 
 
-func apply(caster: Hero, level: int) -> void:
+func apply(caster: Unit, level: int) -> void:
 	var amount: float = at_level(damage, level)
 	for node: Node in caster.get_tree().get_nodes_in_group(Unit.GROUP):
 		var unit: Unit = node as Unit

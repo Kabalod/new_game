@@ -10,11 +10,12 @@ var _unit: Unit
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	visible = DebugPanel.labels_visible
 	_unit = get_parent() as Unit
 	assert(_unit != null, "OrderLabel must be a direct child of a Unit")
 	_unit.order_changed.connect(func(_order: Unit.Order) -> void: _refresh())
 	_unit.attack_phase_changed.connect(func(_phase: Unit.AttackPhase) -> void: _refresh())
-	_unit.died.connect(queue_free)
+	_unit.died.connect(func() -> void: text = "DEAD")
 	_refresh()
 
 

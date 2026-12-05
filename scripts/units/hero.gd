@@ -9,6 +9,10 @@ signal leveled_up(level: int)
 ## Ability levels, skill points or cooldown readiness changed.
 signal abilities_changed
 signal ability_cast(index: int)
+## Items were added, used up or moved.
+signal inventory_changed
+
+const INVENTORY_SIZE: int = 6
 
 var level: int = 1
 ## Experience gathered on the current level.
@@ -18,6 +22,10 @@ var mana: float = 0.0
 ## Learned level of each ability (0 = not learned), in slot order.
 var ability_levels: Array[int] = []
 
+## Inventory slots (null = empty) and charges of consumables in them.
+var items: Array[ItemData] = []
+var item_charges: Array[int] = []
+
 var _cooldowns: Array[float] = []
 var _hero_data: HeroData
 
@@ -26,6 +34,8 @@ func _ready() -> void:
 	_hero_data = data as HeroData
 	assert(_hero_data != null, "Hero '%s' needs HeroData, not plain UnitData" % name)
 	skill_points = _hero_data.skill_points_at_start
+	items.resize(INVENTORY_SIZE)
+	item_charges.resize(INVENTORY_SIZE)
 	for i: int in _hero_data.abilities.size():
 		ability_levels.append(0)
 		_cooldowns.append(0.0)
@@ -51,15 +61,15 @@ func _physics_process(delta: float) -> void:
 # --- Attributes -------------------------------------------------------------
 
 func get_strength() -> int:
-	return floori(_hero_data.base_strength + _hero_data.strength_per_level * (level - 1))
+	return floori(_hero_data.base_strength + _hero_data.strength_per_level * (level - 1)) + int(_item_total(&"bonus_strength"))
 
 
 func get_agility() -> int:
-	return floori(_hero_data.base_agility + _hero_data.agility_per_level * (level - 1))
+	return floori(_hero_data.base_agility + _hero_data.agility_per_level * (level - 1)) + int(_item_total(&"bonus_agility"))
 
 
 func get_intelligence() -> int:
-	return floori(_hero_data.base_intelligence + _hero_data.intelligence_per_level * (level - 1))
+	return floori(_hero_data.base_intelligence + _hero_data.intelligence_per_level * (level - 1)) + int(_item_total(&"bonus_intelligence"))
 
 
 func get_primary_attribute_value() -> int:
@@ -76,31 +86,88 @@ func get_primary_attribute() -> HeroData.Attribute:
 
 
 func get_max_health() -> float:
-	return super.get_max_health() + get_strength() * _hero_data.health_per_strength
+	return super.get_max_health() + get_strength() * _hero_data.health_per_strength + _item_total(&"bonus_max_health")
 
 
 func get_health_regen() -> float:
-	return super.get_health_regen() + get_strength() * _hero_data.health_regen_per_strength
+	return super.get_health_regen() + get_strength() * _hero_data.health_regen_per_strength + _item_total(&"bonus_health_regen")
 
 
 func get_attack_damage() -> float:
-	return super.get_attack_damage() + get_primary_attribute_value() * _hero_data.damage_per_primary
+	return super.get_attack_damage() + get_primary_attribute_value() * _hero_data.damage_per_primary + _item_total(&"bonus_damage")
 
 
 func get_armor() -> float:
-	return super.get_armor() + get_agility() * _hero_data.armor_per_agility
+	return super.get_armor() + get_agility() * _hero_data.armor_per_agility + _item_total(&"bonus_armor")
 
 
 func get_attack_speed() -> float:
-	return super.get_attack_speed() + get_agility() * _hero_data.attack_speed_per_agility
+	return super.get_attack_speed() + get_agility() * _hero_data.attack_speed_per_agility + _item_total(&"bonus_attack_speed")
+
+
+func get_move_speed() -> float:
+	return super.get_move_speed() + _item_total(&"bonus_move_speed")
 
 
 func get_max_mana() -> float:
-	return _hero_data.base_mana + get_intelligence() * _hero_data.mana_per_intelligence
+	return _hero_data.base_mana + get_intelligence() * _hero_data.mana_per_intelligence + _item_total(&"bonus_max_mana")
 
 
 func get_mana_regen() -> float:
-	return _hero_data.base_mana_regen + get_intelligence() * _hero_data.mana_regen_per_intelligence
+	return _hero_data.base_mana_regen + get_intelligence() * _hero_data.mana_regen_per_intelligence + _item_total(&"bonus_mana_regen")
+
+
+# --- Inventory --------------------------------------------------------------
+
+func has_free_item_slot() -> bool:
+	return items.has(null)
+
+
+## Puts the item into the first free slot; returns false if the inventory is full.
+func add_item(item: ItemData) -> bool:
+	var slot: int = items.find(null)
+	if slot == -1:
+		return false
+	_change_items(func() -> void:
+		items[slot] = item
+		item_charges[slot] = item.charges if item.is_consumable else 0)
+	return true
+
+
+## Uses a consumable in `slot` (potions). Returns whether something happened.
+func use_item(slot: int) -> bool:
+	if is_dead or slot < 0 or slot >= items.size():
+		return false
+	var item: ItemData = items[slot]
+	if item == null or not item.is_consumable:
+		return false
+	heal(item.heal_amount)
+	_set_mana(mana + item.mana_amount)
+	_change_items(func() -> void:
+		item_charges[slot] -= 1
+		if item_charges[slot] <= 0:
+			items[slot] = null)
+	return true
+
+
+## Applies a change to the inventory, keeping missing health/mana the same if maximums change.
+func _change_items(change: Callable) -> void:
+	var old_max_health: float = get_max_health()
+	var old_max_mana: float = get_max_mana()
+	change.call()
+	_on_max_health_changed(old_max_health)
+	var new_max_mana: float = get_max_mana()
+	_set_mana(minf(mana + maxf(0.0, new_max_mana - old_max_mana), new_max_mana), true)
+	inventory_changed.emit()
+	stats_changed.emit()
+
+
+func _item_total(property: StringName) -> float:
+	var total: float = 0.0
+	for item: ItemData in items:
+		if item != null:
+			total += float(item.get(property))
+	return total
 
 
 # --- Experience and levels --------------------------------------------------

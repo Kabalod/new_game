@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_15yjq"]
+
+[resource]
+script = ExtResource("1_15yjq")
+display_name = "Перчатки силы"
+short_name = "Сила"
+icon_color = Color(0.75, 0.3, 0.25, 1)
+cost = 150
+bonus_strength = 6

@@ -1,78 +1,82 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/levels/test_level.tscn" id="1_ow5a4"]
+[ext_resource type="PackedScene" path="res://scenes/levels/arena.tscn" id="1_arena"]
 [ext_resource type="PackedScene" path="res://scenes/units/hero.tscn" id="2_hujxm"]
 [ext_resource type="Script" path="res://scripts/core/player_controller.gd" id="5_a8run"]
 [ext_resource type="Script" path="res://scripts/ui/escape_to_menu.gd" id="5_gf1f2"]
 [ext_resource type="PackedScene" path="res://scenes/ui/click_marker.tscn" id="6_ouso4"]
 [ext_resource type="Script" path="res://scripts/core/camera_rig.gd" id="7_camrig"]
-[ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="8_dummy"]
 [ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="9_debug"]
-[ext_resource type="Script" path="res://scripts/levels/unit_respawner.gd" id="10_respawn"]
 [ext_resource type="PackedScene" path="res://scenes/ui/selection_ring.tscn" id="11_ring"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="12_hud"]
+[ext_resource type="Script" path="res://scripts/waves/wave_manager.gd" id="13_waves"]
+[ext_resource type="Resource" path="res://data/waves/waves.tres" id="14_waveset"]
+[ext_resource type="Script" path="res://scripts/core/game_state.gd" id="15_state"]
 
 [node name="Main" type="Node3D" unique_id=453076835]
 
-[node name="TestLevel" parent="." unique_id=1823106505 instance=ExtResource("1_ow5a4")]
+[node name="Arena" parent="." unique_id=1823106505 instance=ExtResource("1_arena")]
 
 [node name="Hero" parent="." unique_id=1242804404 instance=ExtResource("2_hujxm")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 29)
 
 [node name="Enemies" type="Node3D" parent="." unique_id=1500000001]
-script = ExtResource("10_respawn")
 
-[node name="Dummy1" parent="Enemies" unique_id=1500000002 instance=ExtResource("8_dummy")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -8, 0, 6)
-
-[node name="Dummy2" parent="Enemies" unique_id=1500000003 instance=ExtResource("8_dummy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 0, -10)
-
-[node name="Dummy3" parent="Enemies" unique_id=1500000004 instance=ExtResource("8_dummy")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10, 0, -10)
+[node name="Effects" type="Node3D" parent="." unique_id=1695478401]
 
 [node name="CameraRig" type="Node3D" parent="." unique_id=1242462460 node_paths=PackedStringArray("center_target")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 24)
 script = ExtResource("7_camrig")
 center_target = NodePath("../Hero")
+bounds = Rect2(-22, -40, 44, 80)
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=1242462452]
 transform = Transform3D(1, 0, 0, 0, 0.6156615, 0.7880107, 0, -0.7880107, 0.6156615, 0, 15.76, 12.31)
 fov = 50.0
 
-[node name="Effects" type="Node3D" parent="." unique_id=1695478401]
+[node name="GameState" type="Node" parent="." unique_id=1900000001 node_paths=PackedStringArray("hero", "base", "wave_manager")]
+script = ExtResource("15_state")
+hero = NodePath("../Hero")
+base = NodePath("../Arena/Base")
+wave_manager = NodePath("../WaveManager")
 
-[node name="PlayerController" type="Node" parent="." unique_id=1706700486 node_paths=PackedStringArray("camera", "hero", "effects_root")]
+[node name="WaveManager" type="Node" parent="." unique_id=1900000002 node_paths=PackedStringArray("spawn_point", "base", "enemies_root")]
+script = ExtResource("13_waves")
+wave_set = ExtResource("14_waveset")
+spawn_point = NodePath("../Arena/SpawnPoint")
+base = NodePath("../Arena/Base")
+enemies_root = NodePath("../Enemies")
+
+[node name="PlayerController" type="Node" parent="." unique_id=1706700486 node_paths=PackedStringArray("camera", "hero", "game_state", "effects_root")]
 script = ExtResource("5_a8run")
 camera = NodePath("../CameraRig/Camera3D")
 hero = NodePath("../Hero")
+game_state = NodePath("../GameState")
 click_marker_scene = ExtResource("6_ouso4")
 selection_ring_scene = ExtResource("11_ring")
 effects_root = NodePath("../Effects")
 
-[node name="Hint" type="Label" parent="." unique_id=1192451905]
-offset_left = 16.0
-offset_top = 16.0
-offset_right = 16.0
-offset_bottom = 16.0
-text = "LMB: select (F1: hero)    RMB: move / attack    Q W E R: skills    S: stop    H: hold    Space: center    F3: debug    F4: +level    Esc: menu"
-
 [node name="DebugLayer" type="CanvasLayer" parent="." unique_id=1600000001]
 
 [node name="DebugPanel" type="Label" parent="DebugLayer" unique_id=1600000002 node_paths=PackedStringArray("hero")]
+visible = false
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -260.0
-offset_top = 16.0
+offset_top = 60.0
 offset_right = -16.0
-offset_bottom = 140.0
+offset_bottom = 184.0
 grow_horizontal = 0
 mouse_filter = 2
 script = ExtResource("9_debug")
 hero = NodePath("../../Hero")
 
-[node name="GameHud" parent="." unique_id=1800000001 node_paths=PackedStringArray("player_controller") instance=ExtResource("12_hud")]
+[node name="GameHud" parent="." unique_id=1800000001 node_paths=PackedStringArray("player_controller", "game_state", "wave_manager") instance=ExtResource("12_hud")]
 player_controller = NodePath("../PlayerController")
+game_state = NodePath("../GameState")
+wave_manager = NodePath("../WaveManager")
 
 [node name="EscapeToMenu" type="Node" parent="." unique_id=730900447]
+process_mode = 3
 script = ExtResource("5_gf1f2")

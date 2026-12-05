@@ -1,13 +1,14 @@
 class_name PlayerController
 extends Node
 ## Turns player input into selection and orders (WC3-style controls):
-## LMB selects a unit, F1 selects the hero.
+## LMB selects a unit or a shop, F1 selects the hero.
 ## Orders go to the hero only while the hero is selected:
-## RMB on the ground walks, RMB on an enemy attacks, S stops, H holds, Q/W/E/R cast.
+## RMB on the ground walks, RMB on an enemy attacks, S stops, H holds, Q/W/E/R cast,
+## 1–6 use items.
 ## Enemies under the mouse are highlighted and the cursor changes.
 
-## Emitted when the selected unit changes (null = nothing selected).
-signal selection_changed(unit: Unit)
+## Emitted when the selection changes: a Unit, a Shop or null.
+signal selection_changed(selected: Node3D)
 
 ## Physics layer 1 = "ground", layer 3 = "units" (Project Settings → Layer Names → 3D Physics).
 const GROUND_LAYER_MASK: int = 1
@@ -15,9 +16,12 @@ const UNITS_LAYER_MASK: int = 4
 const RAY_LENGTH: float = 1000.0
 const ATTACK_CURSOR: Input.CursorShape = Input.CURSOR_CROSS
 const ABILITY_ACTIONS: Array[StringName] = [&"ability_1", &"ability_2", &"ability_3", &"ability_4"]
+const ITEM_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"item_4", &"item_5", &"item_6"]
 
 @export var camera: Camera3D
 @export var hero: Hero
+## Gold for shop purchases.
+@export var game_state: GameState
 ## Scene spawned at the clicked point.
 @export var click_marker_scene: PackedScene
 ## Ring shown under the selected unit.
@@ -25,7 +29,7 @@ const ABILITY_ACTIONS: Array[StringName] = [&"ability_1", &"ability_2", &"abilit
 ## Where click markers are added.
 @export var effects_root: Node3D
 
-var selected: Unit = null
+var selected: Node3D = null
 
 var _hovered: Unit = null
 var _selection_ring: SelectionRing = null
@@ -46,9 +50,9 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("select"):
-		var unit: Unit = _unit_at(_event_position(event))
-		if unit != null:
-			select(unit)
+		var target: Node3D = _selectable_at(_event_position(event))
+		if target != null:
+			select(target)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("select_hero"):
@@ -72,26 +76,39 @@ func _unhandled_input(event: InputEvent) -> void:
 				cast_ability(i)
 				get_viewport().set_input_as_handled()
 				return
+		for i: int in ITEM_ACTIONS.size():
+			if event.is_action_pressed(ITEM_ACTIONS[i]):
+				use_item(i)
+				get_viewport().set_input_as_handled()
+				return
 
 
-## Selects a unit (or nothing with null) and moves the selection ring to it.
-func select(unit: Unit) -> void:
-	if unit != null and (not is_instance_valid(unit) or (unit.is_dead and unit != hero)):
-		unit = null
-	if unit == selected:
+## Selects a unit or a shop (or nothing with null) and moves the selection ring to it.
+func select(target: Node3D) -> void:
+	if target != null and not is_instance_valid(target):
+		target = null
+	var unit: Unit = target as Unit
+	if unit != null and unit.is_dead and unit != hero:
+		target = null
+	if target == selected:
 		return
-	if selected != null and is_instance_valid(selected) and selected.died.is_connected(_on_selected_died):
-		selected.died.disconnect(_on_selected_died)
+	var old_unit: Unit = selected as Unit
+	if old_unit != null and is_instance_valid(old_unit) and old_unit.died.is_connected(_on_selected_died):
+		old_unit.died.disconnect(_on_selected_died)
 	if _selection_ring != null and is_instance_valid(_selection_ring):
 		_selection_ring.queue_free()
 	_selection_ring = null
-	selected = unit
-	if selected != null:
-		selected.died.connect(_on_selected_died)
-		if selection_ring_scene != null:
-			_selection_ring = selection_ring_scene.instantiate()
-			selected.add_child(_selection_ring)
-			_selection_ring.setup(selected, hero != null and hero.is_hostile_to(selected))
+	selected = target
+	if selected != null and selection_ring_scene != null:
+		_selection_ring = selection_ring_scene.instantiate()
+		selected.add_child(_selection_ring)
+		if selected is Unit:
+			var selected_unit: Unit = selected as Unit
+			_selection_ring.setup(selected_unit.data.body_radius + 0.25, hero != null and hero.is_hostile_to(selected_unit))
+		elif selected is Shop:
+			_selection_ring.setup((selected as Shop).selection_radius, false)
+	if selected is Unit:
+		(selected as Unit).died.connect(_on_selected_died)
 	selection_changed.emit(selected)
 
 
@@ -99,6 +116,24 @@ func select(unit: Unit) -> void:
 func cast_ability(index: int) -> void:
 	if _hero_selected_and_alive() and index < hero.get_ability_count():
 		hero.cast_ability(index)
+
+
+## Uses the item in inventory slot `slot` (keys 1–6 and HUD slot buttons).
+func use_item(slot: int) -> void:
+	if _hero_selected_and_alive():
+		hero.use_item(slot)
+
+
+## Buys the selected shop's item `index` for the hero (HUD shop buttons).
+func buy_item(index: int) -> void:
+	var shop: Shop = selected as Shop
+	if shop == null or index >= shop.items.size():
+		return
+	var item: ItemData = shop.items[index]
+	if shop.get_buy_problem(hero, item, game_state.gold) != "":
+		return
+	if game_state.spend_gold(item.cost):
+		hero.add_item(item)
 
 
 ## Learns the hero's ability `index` (HUD "+" buttons).
@@ -134,6 +169,16 @@ func _issue_command(screen_position: Vector2) -> void:
 	var point: Vector3 = hit["position"]
 	hero.order_move(point)
 	_spawn_click_marker(point)
+
+
+## Unit or shop under the given screen point, or null.
+func _selectable_at(screen_position: Vector2) -> Node3D:
+	var hit: Dictionary = _raycast(screen_position, UNITS_LAYER_MASK)
+	if hit.is_empty():
+		return null
+	if hit["collider"] is Shop:
+		return hit["collider"] as Shop
+	return _unit_at(screen_position)
 
 
 ## Living unit under the given screen point, or null.

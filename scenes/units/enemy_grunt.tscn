@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/enemies/grunt.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
+[ext_resource type="Script" path="res://scripts/units/enemy_ai.gd" id="5_ai"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
+radius = 0.45
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_body"]
+albedo_color = Color(0.8, 0.2, 0.2, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+material = SubResource("StandardMaterial3D_body")
+radius = 0.45
+height = 1.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_nose"]
+albedo_color = Color(0.15, 0.05, 0.05, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_nose"]
+material = SubResource("StandardMaterial3D_nose")
+size = Vector3(0.2, 0.2, 0.32)
+
+[node name="EnemyGrunt" type="CharacterBody3D" unique_id=1900001]
+collision_layer = 4
+collision_mask = 2
+motion_mode = 1
+script = ExtResource("1_unit")
+data = ExtResource("2_data")
+team = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1900002]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+shape = SubResource("CapsuleShape3D_body")
+
+[node name="Visual" type="Node3D" parent="." unique_id=1900003]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=1900004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="Nose" type="MeshInstance3D" parent="Visual" unique_id=1900005]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, -0.45)
+mesh = SubResource("BoxMesh_nose")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1900006]
+path_desired_distance = 0.5
+target_desired_distance = 0.45
+height = 1.8
+
+[node name="HealthBar" parent="." unique_id=1900007 instance=ExtResource("3_hpbar")]
+height = 2.3
+
+[node name="OrderLabel" type="Label3D" parent="." unique_id=1900008]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 0)
+visible = false
+billboard = 1
+no_depth_test = true
+font_size = 40
+outline_size = 8
+script = ExtResource("4_order")
+
+[node name="EnemyAI" type="Node" parent="." unique_id=1900009]
+script = ExtResource("5_ai")

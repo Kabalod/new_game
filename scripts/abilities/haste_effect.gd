@@ -9,7 +9,7 @@ const BUFF_ID: StringName = &"haste"
 @export var duration: PackedFloat32Array = PackedFloat32Array([5.0])
 
 
-func apply(caster: Hero, level: int) -> void:
+func apply(caster: Unit, level: int) -> void:
 	var buff := UnitBuff.new(BUFF_ID, at_level(duration, level))
 	buff.move_speed_bonus = at_level(speed_bonus, level)
 	caster.add_buff(buff)

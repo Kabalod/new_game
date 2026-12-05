@@ -10,7 +10,7 @@ const BUFF_ID: StringName = &"avatar"
 @export var duration: PackedFloat32Array = PackedFloat32Array([20.0])
 
 
-func apply(caster: Hero, level: int) -> void:
+func apply(caster: Unit, level: int) -> void:
 	var buff := UnitBuff.new(BUFF_ID, at_level(duration, level))
 	buff.bonus_max_health = at_level(bonus_health, level)
 	buff.bonus_damage = at_level(bonus_damage, level)

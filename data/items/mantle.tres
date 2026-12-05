@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_47e5e"]
+
+[resource]
+script = ExtResource("1_47e5e")
+display_name = "Мантия разума"
+short_name = "Разум"
+icon_color = Color(0.3, 0.45, 0.85, 1)
+cost = 150
+bonus_intelligence = 6

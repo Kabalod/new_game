@@ -5,6 +5,9 @@ extends Label
 
 @export var hero: Unit
 
+## Whether order labels over units are shown (new units read it when they appear).
+static var labels_visible: bool = false
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug_level_up"):
@@ -15,6 +18,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_debug"):
 		visible = not visible
+		labels_visible = visible
 		get_tree().set_group(OrderLabel.GROUP, "visible", visible)
 		get_viewport().set_input_as_handled()
 

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_6uk6r"]
+
+[resource]
+script = ExtResource("1_6uk6r")
+display_name = "Клинок"
+short_name = "Клинок"
+icon_color = Color(0.7, 0.7, 0.75, 1)
+cost = 250
+bonus_damage = 12.0

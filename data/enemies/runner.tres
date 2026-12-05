@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_yyxed"]
+
+[resource]
+script = ExtResource("1_yyxed")
+display_name = "Бегун"
+body_radius = 0.3
+xp_reward = 30.0
+gold_reward = 8
+move_speed = 5.2
+turn_speed = 400.0
+attack_damage = 7.0
+attack_range = 0.7
+attack_cooldown = 1.2
+attack_point = 0.3
+attack_backswing = 0.3
+acquire_range = 4.0

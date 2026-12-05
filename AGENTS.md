@@ -97,6 +97,9 @@
 - `Hero` (`scripts/units/hero.gd`, наследник `Unit`) с данными `HeroData`: характеристики, мана, опыт и уровни, навыки (`cast_ability`, `learn_ability`). Числа статов юнита всегда брать через `get_max_health()`, `get_attack_damage()`, `get_move_speed()` и т. п., а не напрямую из `data`: на них влияют уровень и буфы.
 - Навык = `AbilityData` (`data/abilities/*.tres`: имя, мана, перезарядка по уровням) + `effect`, подкласс `AbilityEffect` (`scripts/abilities/`) со своими числами. Временные эффекты делаются через `UnitBuff` и `Unit.add_buff`.
 - Выделение и приказы: `PlayerController` (сигнал `selection_changed`). Нижняя панель `GameHud` (`scenes/ui/game_hud.tscn`) показывает выделенный юнит; позже для здания-магазина там будет ассортимент.
+- Правила партии: `GameState` (жизни, золото, воскрешение героя, поражение с паузой дерева). Волны: `WaveManager` + ресурсы `WaveSet` / `WaveData` / `WaveEntry` (`data/waves/`). База `PlayerBase` (`scripts/buildings/base.gd`) сообщает `enemy_reached`. Лавка `Shop` (`scripts/buildings/shop.gd`) хранит список `ItemData` (`data/items/`). Инвентарь у `Hero` (`items`, `add_item`, `use_item`).
+- Уровень `scenes/levels/arena.tscn` сгенерирован скриптом, навигационная сетка в нём запечена. Если двигаешь стены, лавку или замок, перепеки сетку (в редакторе: выделить NavigationRegion3D → Bake NavigationMesh).
+- Враги волн не сталкиваются друг с другом и с героем (collision_mask = 2, только препятствия), чтобы толпа не застревала.
 - Дочерние узлы-компоненты юнита слушают его сигналы: `HealthBar` (полоса HP), `OrderLabel` (отладочная надпись, F3), `EnemyAI` (мозг врага: агрессия и возврат домой). Ввод игрока превращает в приказы `PlayerController`.
 
 Структура папок:

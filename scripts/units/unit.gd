@@ -31,6 +31,8 @@ signal died
 signal killed_unit(victim: Unit)
 ## Emitted when anything that changes the numbers (buffs, level) changes.
 signal stats_changed
+## Emitted when a dead unit is brought back (heroes).
+signal revived
 signal order_changed(order: Order)
 signal attack_phase_changed(phase: AttackPhase)
 
@@ -41,6 +43,9 @@ signal attack_phase_changed(phase: AttackPhase)
 
 var health: float = 0.0
 var is_dead: bool = false
+## Set by the wave spawner before the unit enters the scene (later waves are stronger).
+var health_multiplier: float = 1.0
+var damage_multiplier: float = 1.0
 var current_order: Order = Order.STOP
 var attack_phase: AttackPhase = AttackPhase.NONE
 
@@ -54,6 +59,7 @@ var _last_repath_point: Vector3 = Vector3.INF
 var _highlighted: bool = false
 var _flash_left: float = 0.0
 var _buffs: Dictionary[StringName, UnitBuff] = {}
+var _alive_collision_layer: int = 0
 ## Visual scale from the attack windup (multiplied by the buffs' scale).
 var _windup_scale: float = 1.0
 
@@ -68,6 +74,7 @@ static var _flash_material: StandardMaterial3D = _make_overlay(Color(1.0, 1.0, 1
 
 func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
+	_alive_collision_layer = collision_layer
 	add_to_group(GROUP)
 	health = get_max_health()
 	health_changed.emit(health, get_max_health())
@@ -145,11 +152,11 @@ func heal(amount: float) -> void:
 # --- Stats (heroes override these to add attributes) -------------------------
 
 func get_max_health() -> float:
-	return data.max_health + _buff_total(&"bonus_max_health")
+	return data.max_health * health_multiplier + _buff_total(&"bonus_max_health")
 
 
 func get_attack_damage() -> float:
-	return data.attack_damage + _buff_total(&"bonus_damage")
+	return data.attack_damage * damage_multiplier + _buff_total(&"bonus_damage")
 
 
 func get_armor() -> float:
@@ -378,7 +385,12 @@ func _hit(target: Unit) -> void:
 	_cooldown_left = maxf(0.0, (data.attack_cooldown - data.attack_point) / speed)
 	_set_attack_phase(AttackPhase.BACKSWING, data.attack_backswing / speed)
 	break_stealth()
-	target.take_damage(get_attack_damage(), self)
+	if data.projectile_scene != null:
+		var projectile: Projectile = data.projectile_scene.instantiate()
+		get_parent().add_child(projectile)
+		projectile.launch(self, target, get_attack_damage(), data.projectile_speed)
+	else:
+		target.take_damage(get_attack_damage(), self)
 
 
 ## Stops a swing in progress. In the windup no damage is dealt and no cooldown is spent.
@@ -468,6 +480,23 @@ func _die() -> void:
 		tween.tween_interval(DEATH_SHRINK_TIME)
 	if free_on_death:
 		tween.tween_callback(queue_free)
+
+
+## Brings a dead unit back at `point` with full health (heroes; enemies are freed instead).
+func revive(point: Vector3) -> void:
+	if not is_dead:
+		return
+	is_dead = false
+	global_position = point
+	collision_layer = _alive_collision_layer
+	add_to_group(GROUP)
+	_cooldown_left = 0.0
+	_set_attack_phase(AttackPhase.NONE, 0.0)
+	_set_order(Order.STOP)
+	health = get_max_health()
+	_update_visual()
+	health_changed.emit(health, get_max_health())
+	revived.emit()
 
 
 ## Size of the unit's look (buffs × windup).

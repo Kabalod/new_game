@@ -13,6 +13,10 @@ extends Resource
 @export_range(0.0, 100.0, 0.01) var health_regen: float = 0.0
 ## Experience the killer gets.
 @export_range(0.0, 10000.0, 1.0) var xp_reward: float = 0.0
+## Gold the player gets for the kill.
+@export_range(0, 10000) var gold_reward: int = 0
+## Lives the player loses when this enemy reaches the base.
+@export_range(0, 100) var lives_cost: int = 1
 
 @export_group("Movement")
 ## Movement speed in meters per second.
@@ -34,6 +38,10 @@ extends Resource
 @export_range(0.0, 5.0, 0.05) var attack_point: float = 0.35
 ## Follow-through after the hit. Any new order skips it at once.
 @export_range(0.0, 5.0, 0.05) var attack_backswing: float = 0.5
+## Ranged units: what flies to the target (damage on arrival). Empty = melee hit.
+@export var projectile_scene: PackedScene
+## Meters per second.
+@export_range(1.0, 100.0, 0.5) var projectile_speed: float = 14.0
 
 @export_group("AI")
 ## Enemies notice a hostile unit closer than this and start attacking it.

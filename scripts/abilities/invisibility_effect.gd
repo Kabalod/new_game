@@ -7,7 +7,7 @@ const BUFF_ID: StringName = &"invisibility"
 @export var duration: PackedFloat32Array = PackedFloat32Array([8.0, 10.0, 12.0])
 
 
-func apply(caster: Hero, level: int) -> void:
+func apply(caster: Unit, level: int) -> void:
 	var buff := UnitBuff.new(BUFF_ID, at_level(duration, level))
 	buff.invisible = true
 	buff.breaks_on_attack = true

@@ -16,10 +16,14 @@ func _ready() -> void:
 	_fill.color = fill_color
 	# Connected before the Unit's own _ready, so the first health_changed is received.
 	_unit.health_changed.connect(_on_health_changed)
-	_unit.died.connect(queue_free)
+	_unit.died.connect(_on_unit_died)
+	_unit.revived.connect(show)
 
 
 func _process(_delta: float) -> void:
+	if _unit.is_dead:
+		visible = false
+		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	var point: Vector3 = _unit.global_position + Vector3(0.0, height * _unit.get_visual_scale(), 0.0)
 	if camera == null or camera.is_position_behind(point):
@@ -32,3 +36,10 @@ func _process(_delta: float) -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	_fill.anchor_right = clampf(current / maximum, 0.0, 1.0)
 	_fill.offset_right = 0.0
+
+
+func _on_unit_died() -> void:
+	if _unit.free_on_death:
+		queue_free()
+	else:
+		hide()

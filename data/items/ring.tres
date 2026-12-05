@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_f2d4m"]
+
+[resource]
+script = ExtResource("1_f2d4m")
+display_name = "Кольцо здоровья"
+short_name = "Кольцо"
+icon_color = Color(0.75, 0.25, 0.45, 1)
+cost = 200
+bonus_health_regen = 3.0

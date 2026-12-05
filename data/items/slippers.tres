@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_uhn3u"]
+
+[resource]
+script = ExtResource("1_uhn3u")
+display_name = "Туфли ловкости"
+short_name = "Ловк."
+icon_color = Color(0.3, 0.7, 0.35, 1)
+cost = 150
+bonus_agility = 6

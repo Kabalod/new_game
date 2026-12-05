@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/arrow.tscn" id="1_s0slf"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_8gvap"]
+
+[resource]
+script = ExtResource("2_8gvap")
+display_name = "Лучник"
+max_health = 140.0
+body_radius = 0.35
+xp_reward = 45.0
+gold_reward = 14
+move_speed = 3.0
+turn_speed = 400.0
+attack_damage = 13.0
+attack_range = 6.0
+attack_cooldown = 1.8
+attack_point = 0.4
+attack_backswing = 0.4
+projectile_scene = ExtResource("1_s0slf")
+projectile_speed = 16.0
+acquire_range = 8.0

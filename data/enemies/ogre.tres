@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_3mo67"]
+
+[resource]
+script = ExtResource("1_3mo67")
+display_name = "Огр-вожак"
+max_health = 1800.0
+body_radius = 0.9
+armor = 3.0
+xp_reward = 300.0
+gold_reward = 120
+lives_cost = 5
+move_speed = 2.6
+turn_speed = 400.0
+attack_damage = 45.0
+attack_range = 1.2
+attack_cooldown = 2.0
+attack_point = 0.6
+attack_backswing = 0.6
+acquire_range = 7.0

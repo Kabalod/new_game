@@ -5,7 +5,7 @@ extends Resource
 
 
 ## Does the effect. `level` starts at 1.
-func apply(_caster: Hero, _level: int) -> void:
+func apply(_caster: Unit, _level: int) -> void:
 	pass
 
 

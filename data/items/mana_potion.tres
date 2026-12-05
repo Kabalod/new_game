@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_xib6r"]
+
+[resource]
+script = ExtResource("1_xib6r")
+display_name = "Зелье маны"
+short_name = "Мана"
+description = "Пьётся клавишей слота (1–6)."
+icon_color = Color(0.25, 0.35, 0.9, 1)
+cost = 50
+is_consumable = true
+mana_amount = 150.0

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/stomp_effect.gd" id="1_nqpl5"]
+[ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_g5s1l"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="3_l8vkf"]
+
+[sub_resource type="Resource" id="Resource_vccy3"]
+script = ExtResource("1_nqpl5")
+damage = PackedFloat32Array(90)
+radius = 3.5
+wave_scene = ExtResource("2_g5s1l")
+
+[resource]
+script = ExtResource("3_l8vkf")
+display_name = "Удар великана"
+short_name = "Удар"
+required_hero_levels = PackedInt32Array(1)
+mana_cost = PackedFloat32Array(0)
+cooldown = PackedFloat32Array(7)
+effect = SubResource("Resource_vccy3")
