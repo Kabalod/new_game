@@ -4,8 +4,10 @@
 
 [resource]
 script = ExtResource("1_c5hu6")
-display_name = "Training Dummy"
-max_health = 200.0
+display_name = "Манекен"
+max_health = 250.0
+armor = 1.0
+xp_reward = 100.0
 body_radius = 0.45
 move_speed = 3.5
 turn_speed = 360.0

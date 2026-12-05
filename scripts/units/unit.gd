@@ -27,6 +27,10 @@ signal move_finished
 signal health_changed(current: float, maximum: float)
 ## Emitted once when health drops to zero.
 signal died
+## Emitted by the killer when its damage finished off `victim`.
+signal killed_unit(victim: Unit)
+## Emitted when anything that changes the numbers (buffs, level) changes.
+signal stats_changed
 signal order_changed(order: Order)
 signal attack_phase_changed(phase: AttackPhase)
 
@@ -49,9 +53,14 @@ var _cooldown_left: float = 0.0
 var _last_repath_point: Vector3 = Vector3.INF
 var _highlighted: bool = false
 var _flash_left: float = 0.0
+var _buffs: Dictionary[StringName, UnitBuff] = {}
+## Visual scale from the attack windup (multiplied by the buffs' scale).
+var _windup_scale: float = 1.0
 
 @onready var _agent: NavigationAgent3D = $NavigationAgent3D
-@onready var _body: MeshInstance3D = get_node_or_null("Body") as MeshInstance3D
+## Everything the unit looks like; scaled for windup, buffs and death.
+@onready var _visual: Node3D = get_node_or_null("Visual") as Node3D
+@onready var _body: MeshInstance3D = get_node_or_null("Visual/Body") as MeshInstance3D
 
 static var _highlight_material: StandardMaterial3D = _make_overlay(Color(1.0, 1.0, 1.0, 0.25))
 static var _flash_material: StandardMaterial3D = _make_overlay(Color(1.0, 1.0, 1.0, 0.6))
@@ -60,8 +69,8 @@ static var _flash_material: StandardMaterial3D = _make_overlay(Color(1.0, 1.0, 1
 func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
 	add_to_group(GROUP)
-	health = data.max_health
-	health_changed.emit(health, data.max_health)
+	health = get_max_health()
+	health_changed.emit(health, get_max_health())
 
 
 # --- Orders -----------------------------------------------------------------
@@ -106,16 +115,138 @@ func order_hold() -> void:
 
 # --- Combat -----------------------------------------------------------------
 
-## Lowers health; at zero the unit dies (emits `died`).
-func take_damage(amount: float) -> void:
+## Lowers health; at zero the unit dies (emits `died`, and `killed_unit` on the source).
+## Armor lowers the damage unless `ignore_armor` (spells).
+func take_damage(amount: float, source: Unit = null, ignore_armor: bool = false) -> void:
 	if is_dead or amount <= 0.0:
 		return
+	if not ignore_armor:
+		amount *= get_damage_multiplier()
 	health = maxf(0.0, health - amount)
-	health_changed.emit(health, data.max_health)
+	health_changed.emit(health, get_max_health())
 	_flash_left = 0.1
 	_update_overlay()
 	if health <= 0.0:
 		_die()
+		if source != null and is_instance_valid(source) and source != self:
+			source.killed_unit.emit(self)
+
+
+## Restores health, not above the maximum.
+func heal(amount: float) -> void:
+	if is_dead or amount <= 0.0:
+		return
+	var old: float = health
+	health = minf(get_max_health(), health + amount)
+	if health != old:
+		health_changed.emit(health, get_max_health())
+
+
+# --- Stats (heroes override these to add attributes) -------------------------
+
+func get_max_health() -> float:
+	return data.max_health + _buff_total(&"bonus_max_health")
+
+
+func get_attack_damage() -> float:
+	return data.attack_damage + _buff_total(&"bonus_damage")
+
+
+func get_armor() -> float:
+	return data.armor
+
+
+func get_health_regen() -> float:
+	return data.health_regen
+
+
+## 1.0 = normal; 1.5 = attacks 50% faster (shorter cooldown, windup and backswing).
+func get_attack_speed() -> float:
+	return 1.0
+
+
+func get_move_speed() -> float:
+	return data.move_speed * (1.0 + _buff_total(&"move_speed_bonus"))
+
+
+## How much of physical damage gets through armor (WC3 formula).
+func get_damage_multiplier() -> float:
+	var armor: float = get_armor()
+	if armor >= 0.0:
+		return 1.0 - (0.06 * armor) / (1.0 + 0.06 * armor)
+	return 2.0 - pow(0.94, -armor)
+
+
+# --- Buffs ------------------------------------------------------------------
+
+## Adds a temporary effect; one with the same id is replaced.
+func add_buff(buff: UnitBuff) -> void:
+	if is_dead:
+		return
+	var old_max: float = get_max_health()
+	_buffs[buff.id] = buff
+	_on_buffs_changed(old_max)
+
+
+func remove_buff(id: StringName) -> void:
+	if not _buffs.has(id):
+		return
+	var old_max: float = get_max_health()
+	_buffs.erase(id)
+	_on_buffs_changed(old_max)
+
+
+func has_buff(id: StringName) -> bool:
+	return _buffs.has(id)
+
+
+func get_buff_time_left(id: StringName) -> float:
+	return _buffs[id].time_left if _buffs.has(id) else 0.0
+
+
+func is_invisible() -> bool:
+	for buff: UnitBuff in _buffs.values():
+		if buff.invisible:
+			return true
+	return false
+
+
+## Ends effects like invisibility (called on attack and cast).
+func break_stealth() -> void:
+	for id: StringName in _buffs.keys():
+		if _buffs[id].breaks_on_attack:
+			remove_buff(id)
+
+
+func _buff_total(property: StringName) -> float:
+	var total: float = 0.0
+	for buff: UnitBuff in _buffs.values():
+		total += buff.get(property)
+	return total
+
+
+func _update_buffs(delta: float) -> void:
+	for id: StringName in _buffs.keys():
+		var buff: UnitBuff = _buffs[id]
+		buff.time_left -= delta
+		if buff.time_left <= 0.0:
+			remove_buff(id)
+
+
+func _on_buffs_changed(old_max_health: float) -> void:
+	_on_max_health_changed(old_max_health)
+	_update_visual()
+	stats_changed.emit()
+
+
+## Keeps the missing health the same when the maximum grows (like WC3),
+## and caps health when the maximum shrinks.
+func _on_max_health_changed(old_max_health: float) -> void:
+	var new_max: float = get_max_health()
+	if new_max > old_max_health:
+		health += new_max - old_max_health
+	health = minf(health, new_max)
+	health_changed.emit(health, new_max)
 
 
 func is_hostile_to(other: Unit) -> bool:
@@ -135,7 +266,7 @@ func find_nearest_hostile(max_distance: float) -> Unit:
 	var best_distance: float = max_distance
 	for node: Node in get_tree().get_nodes_in_group(GROUP):
 		var other: Unit = node as Unit
-		if other == null or other == self or other.is_dead or not is_hostile_to(other):
+		if other == null or other == self or other.is_dead or not is_hostile_to(other) or other.is_invisible():
 			continue
 		var distance: float = edge_distance_to(other)
 		if distance <= best_distance:
@@ -164,6 +295,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	_update_flash(delta)
+	_update_buffs(delta)
+	if health < get_max_health():
+		heal(get_health_regen() * delta)
 
 	if attack_phase != AttackPhase.NONE:
 		_update_attack_phase(delta)
@@ -217,7 +351,7 @@ func _try_swing_at(target: Unit, delta: float) -> void:
 	_attack_target = target
 	var angle_left: float = _turn_towards(_flat_direction_to(target.global_position), delta)
 	if angle_left <= ATTACK_FACING_ANGLE and _cooldown_left <= 0.0:
-		_set_attack_phase(AttackPhase.WINDUP, data.attack_point)
+		_set_attack_phase(AttackPhase.WINDUP, data.attack_point / get_attack_speed())
 
 
 func _update_attack_phase(delta: float) -> void:
@@ -227,9 +361,10 @@ func _update_attack_phase(delta: float) -> void:
 			_cancel_attack()
 			return
 		_turn_towards(_flat_direction_to(_attack_target.global_position), delta)
-		if _body != null:
-			var progress: float = 1.0 - clampf(_phase_time_left / maxf(data.attack_point, 0.001), 0.0, 1.0)
-			_body.scale = Vector3.ONE * lerpf(1.0, WINDUP_SCALE, progress)
+		var windup_time: float = maxf(data.attack_point / get_attack_speed(), 0.001)
+		var progress: float = 1.0 - clampf(_phase_time_left / windup_time, 0.0, 1.0)
+		_windup_scale = lerpf(1.0, WINDUP_SCALE, progress)
+		_update_visual()
 		if _phase_time_left <= 0.0:
 			_hit(_attack_target)
 	elif attack_phase == AttackPhase.BACKSWING:
@@ -239,9 +374,11 @@ func _update_attack_phase(delta: float) -> void:
 
 func _hit(target: Unit) -> void:
 	# The cooldown counts from the start of the swing, so the full cycle lasts attack_cooldown.
-	_cooldown_left = maxf(0.0, data.attack_cooldown - data.attack_point)
-	_set_attack_phase(AttackPhase.BACKSWING, data.attack_backswing)
-	target.take_damage(data.attack_damage)
+	var speed: float = get_attack_speed()
+	_cooldown_left = maxf(0.0, (data.attack_cooldown - data.attack_point) / speed)
+	_set_attack_phase(AttackPhase.BACKSWING, data.attack_backswing / speed)
+	break_stealth()
+	target.take_damage(get_attack_damage(), self)
 
 
 ## Stops a swing in progress. In the windup no damage is dealt and no cooldown is spent.
@@ -254,8 +391,9 @@ func _cancel_attack() -> void:
 func _set_attack_phase(phase: AttackPhase, duration: float) -> void:
 	attack_phase = phase
 	_phase_time_left = duration
-	if phase != AttackPhase.WINDUP and _body != null:
-		_body.scale = Vector3.ONE
+	if phase != AttackPhase.WINDUP:
+		_windup_scale = 1.0
+		_update_visual()
 	attack_phase_changed.emit(phase)
 
 
@@ -268,7 +406,10 @@ func _set_order(order: Order) -> void:
 
 
 func _is_valid_target(target: Unit) -> bool:
-	return target != null and is_instance_valid(target) and not target.is_dead and target != self
+	if target == null or not is_instance_valid(target) or target.is_dead or target == self:
+		return false
+	# Enemies can't target an invisible unit (we can still hit ours, e.g. never needed now).
+	return not (target.is_invisible() and is_hostile_to(target))
 
 
 # --- Movement ---------------------------------------------------------------
@@ -281,7 +422,7 @@ func _walk_along_path(delta: float) -> void:
 	if angle_left > deg_to_rad(data.max_move_angle):
 		velocity = Vector3.ZERO
 		return
-	velocity = direction * data.move_speed
+	velocity = direction * get_move_speed()
 	move_and_slide()
 
 
@@ -317,13 +458,34 @@ func _die() -> void:
 	_flash_left = 0.0
 	set_highlighted(false)
 	died.emit()
+	_buffs.clear()
+	_windup_scale = 1.0
+	_update_visual()
 	var tween: Tween = create_tween()
-	if _body != null:
-		tween.tween_property(_body, "scale", Vector3(1.3, 0.05, 1.3), DEATH_SHRINK_TIME)
+	if _visual != null:
+		tween.tween_property(_visual, "scale", _visual.scale * Vector3(1.3, 0.05, 1.3), DEATH_SHRINK_TIME)
 	else:
 		tween.tween_interval(DEATH_SHRINK_TIME)
 	if free_on_death:
 		tween.tween_callback(queue_free)
+
+
+## Size of the unit's look (buffs × windup).
+func get_visual_scale() -> float:
+	var result: float = 1.0
+	for buff: UnitBuff in _buffs.values():
+		result *= buff.scale
+	return result
+
+
+func _update_visual() -> void:
+	if _visual == null:
+		return
+	_visual.scale = Vector3.ONE * get_visual_scale() * _windup_scale
+	var alpha_cut: float = 0.6 if is_invisible() else 0.0
+	for child: Node in _visual.get_children():
+		if child is GeometryInstance3D:
+			(child as GeometryInstance3D).transparency = alpha_cut
 
 
 func _update_flash(delta: float) -> void:

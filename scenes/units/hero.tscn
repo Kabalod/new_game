@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_3qr3m"]
+[ext_resource type="Script" path="res://scripts/units/hero.gd" id="1_3qr3m"]
 [ext_resource type="Resource" path="res://data/heroes/hero.tres" id="2_yj61j"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
 [ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
@@ -36,11 +36,13 @@ free_on_death = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
 shape = SubResource("CapsuleShape3D_5rv04")
 
-[node name="Body" type="MeshInstance3D" parent="." unique_id=2095633248]
+[node name="Visual" type="Node3D" parent="." unique_id=1242804600]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=2095633248]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
 mesh = SubResource("CapsuleMesh_57sue")
 
-[node name="Nose" type="MeshInstance3D" parent="." unique_id=2095633301]
+[node name="Nose" type="MeshInstance3D" parent="Visual" unique_id=2095633301]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.4)
 mesh = SubResource("BoxMesh_nose")
 

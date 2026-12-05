@@ -7,6 +7,12 @@ extends Resource
 @export_range(1.0, 100000.0, 1.0) var max_health: float = 100.0
 ## Radius of the unit's body, in meters. Attack range is counted from the body's edge.
 @export_range(0.1, 5.0, 0.05) var body_radius: float = 0.4
+## Armor: each point lowers physical damage (WC3 formula: 5 armor ≈ −23%).
+@export_range(-20.0, 100.0, 0.1) var armor: float = 0.0
+## Health restored per second.
+@export_range(0.0, 100.0, 0.01) var health_regen: float = 0.0
+## Experience the killer gets.
+@export_range(0.0, 10000.0, 1.0) var xp_reward: float = 0.0
 
 @export_group("Movement")
 ## Movement speed in meters per second.
