@@ -33,9 +33,8 @@ func refresh() -> void:
 		return
 	_visual.scale = Vector3.ONE * _unit.get_visual_scale() * windup_scale
 	var alpha_cut: float = 0.6 if _unit.is_invisible() else 0.0
-	for child: Node in _visual.get_children():
-		if child is GeometryInstance3D:
-			(child as GeometryInstance3D).transparency = alpha_cut
+	for child: Node in _visual.find_children("*", "GeometryInstance3D", true, false):
+		(child as GeometryInstance3D).transparency = alpha_cut
 
 
 func set_windup_scale(value: float) -> void:

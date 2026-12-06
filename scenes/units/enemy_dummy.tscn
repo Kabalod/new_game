@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_3qr3m"]
 [ext_resource type="Resource" path="res://data/enemies/dummy.tres" id="2_dummy"]
+[ext_resource type="Script" path="res://scripts/units/weapon_swing.gd" id="3_6p1ls"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
 [ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
 [ext_resource type="Script" path="res://scripts/units/enemy_ai.gd" id="5_ai"]
@@ -25,6 +26,15 @@ albedo_color = Color(0.3, 0.05, 0.05, 1)
 material = SubResource("StandardMaterial3D_dnose")
 size = Vector3(0.2, 0.2, 0.3)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_b54xj"]
+albedo_color = Color(0.6, 0.5, 0.35, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_u7yrm"]
+material = SubResource("StandardMaterial3D_b54xj")
+top_radius = 0.104
+bottom_radius = 0.04
+height = 0.8
+
 [node name="EnemyDummy" type="CharacterBody3D" unique_id=1400000001]
 collision_layer = 4
 collision_mask = 6
@@ -46,6 +56,14 @@ mesh = SubResource("CapsuleMesh_dummy")
 [node name="Nose" type="MeshInstance3D" parent="Visual" unique_id=1400000004]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, -0.45)
 mesh = SubResource("BoxMesh_dnose")
+
+[node name="Weapon" type="Node3D" parent="Visual" unique_id=2079520331]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 1.2, -0.05)
+script = ExtResource("3_6p1ls")
+
+[node name="Club" type="MeshInstance3D" parent="Visual/Weapon" unique_id=367012108]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, 0)
+mesh = SubResource("CylinderMesh_u7yrm")
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1400000005]
 path_desired_distance = 0.5

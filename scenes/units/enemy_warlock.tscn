@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/enemies/warlock.tres" id="2_data"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/weapon_swing.gd" id="3_l2ssu"]
 [ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
 [ext_resource type="Script" path="res://scripts/units/enemy_ai.gd" id="5_ai"]
 
@@ -25,6 +26,38 @@ albedo_color = Color(0.15, 0.05, 0.05, 1)
 material = SubResource("StandardMaterial3D_nose")
 size = Vector3(0.16, 0.16, 0.24)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_407xk"]
+albedo_color = Color(0.3, 0.2, 0.35, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5lsui"]
+material = SubResource("StandardMaterial3D_407xk")
+top_radius = 0.035
+bottom_radius = 0.035
+height = 1.7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pig8j"]
+albedo_color = Color(0.3, 0.6, 1, 1)
+emission_enabled = true
+emission = Color(0.3, 0.6, 1, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="SphereMesh" id="SphereMesh_pie2r"]
+material = SubResource("StandardMaterial3D_pig8j")
+radius = 0.12
+height = 0.24
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_e72ps"]
+transparency = 1
+albedo_color = Color(0.5, 0.8, 1, 0.45)
+emission_enabled = true
+emission = Color(0.5, 0.8, 1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_1rpho"]
+material = SubResource("StandardMaterial3D_e72ps")
+radius = 0.28
+height = 0.56
+
 [node name="EnemyWarlock" type="CharacterBody3D" unique_id=1900401]
 collision_layer = 4
 collision_mask = 6
@@ -46,6 +79,28 @@ mesh = SubResource("CapsuleMesh_body")
 [node name="Nose" type="MeshInstance3D" parent="Visual" unique_id=1900405]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.27, -0.35)
 mesh = SubResource("BoxMesh_nose")
+
+[node name="Weapon" type="Node3D" parent="Visual" unique_id=2113108979 node_paths=PackedStringArray("windup_only")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.45, 0.95, -0.15)
+script = ExtResource("3_l2ssu")
+rest_rotation = Vector3(-10, 0, 0)
+windup_rotation = Vector3(25, 0, 0)
+strike_rotation = Vector3(-45, 0, 0)
+windup_offset = Vector3(0, 0.2, 0)
+strike_offset = Vector3(0, 0, -0.15)
+windup_only = NodePath("Glow")
+
+[node name="Stick" type="MeshInstance3D" parent="Visual/Weapon" unique_id=1095801007]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("CylinderMesh_5lsui")
+
+[node name="Orb" type="MeshInstance3D" parent="Visual/Weapon" unique_id=1402013730]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0)
+mesh = SubResource("SphereMesh_pie2r")
+
+[node name="Glow" type="MeshInstance3D" parent="Visual/Weapon" unique_id=699829102]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0)
+mesh = SubResource("SphereMesh_1rpho")
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1900406]
 path_desired_distance = 0.5

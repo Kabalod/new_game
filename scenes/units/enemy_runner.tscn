@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_unit"]
 [ext_resource type="Resource" path="res://data/enemies/runner.tres" id="2_data"]
 [ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="3_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/weapon_swing.gd" id="3_jlf2w"]
 [ext_resource type="Script" path="res://scripts/units/order_label.gd" id="4_order"]
 [ext_resource type="Script" path="res://scripts/units/enemy_ai.gd" id="5_ai"]
 
@@ -25,6 +26,22 @@ albedo_color = Color(0.15, 0.05, 0.05, 1)
 material = SubResource("StandardMaterial3D_nose")
 size = Vector3(0.14, 0.14, 0.21)
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l6llw"]
+albedo_color = Color(0.25, 0.15, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g3vre"]
+material = SubResource("StandardMaterial3D_l6llw")
+size = Vector3(0.05, 0.14, 0.05)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_o8s8v"]
+albedo_color = Color(0.8, 0.82, 0.85, 1)
+metallic = 0.8
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_g7f6i"]
+material = SubResource("StandardMaterial3D_o8s8v")
+size = Vector3(0.06, 0.42, 0.02)
+
 [node name="EnemyRunner" type="CharacterBody3D" unique_id=1900201]
 collision_layer = 4
 collision_mask = 6
@@ -46,6 +63,22 @@ mesh = SubResource("CapsuleMesh_body")
 [node name="Nose" type="MeshInstance3D" parent="Visual" unique_id=1900205]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -0.3)
 mesh = SubResource("BoxMesh_nose")
+
+[node name="Weapon" type="Node3D" parent="Visual" unique_id=1792430732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.75, -0.1)
+script = ExtResource("3_jlf2w")
+rest_rotation = Vector3(-70, 0, 0)
+windup_rotation = Vector3(-15, 0, 0)
+strike_rotation = Vector3(-95, 0, 0)
+windup_offset = Vector3(0, 0.05, 0.25)
+strike_offset = Vector3(0, 0, -0.35)
+
+[node name="Handle" type="MeshInstance3D" parent="Visual/Weapon" unique_id=1375035110]
+mesh = SubResource("BoxMesh_g3vre")
+
+[node name="Blade" type="MeshInstance3D" parent="Visual/Weapon" unique_id=635613732]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0)
+mesh = SubResource("BoxMesh_g7f6i")
 
 [node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1900206]
 path_desired_distance = 0.5
