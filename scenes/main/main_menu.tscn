@@ -44,6 +44,13 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Играть"
 
+[node name="LaneButton" type="Button" parent="Center/Column/MenuButtons" unique_id=1735019284]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Битва баз"
+
 [node name="SettingsButton" type="Button" parent="Center/Column/MenuButtons" unique_id=784449831]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 52)

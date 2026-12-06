@@ -1,0 +1,320 @@
+class_name LaneHud
+extends CanvasLayer
+## Screen of the "Битва баз" mode, built in code:
+## top bar (gold, buildings, next wave), build buttons, info about the selected building
+## or trooper with the upgrade button, faction choice at the start, win/lose screen.
+## It only shows things and reports button presses with signals; LaneMatch does the rest.
+
+signal faction_chosen(index: int)
+signal build_pressed(index: int)
+signal upgrade_pressed
+signal restart_pressed
+signal menu_pressed
+
+## How often the texts are refreshed, seconds.
+const REFRESH_TIME: float = 0.2
+const MESSAGE_TIME: float = 2.5
+const FONT_SIZE: int = 16
+
+var _side: LaneSide
+var _selected: Unit = null
+var _wave_number: int = 0
+var _wave_time_left: float = 0.0
+var _refresh_left: float = 0.0
+var _message_left: float = 0.0
+
+var _top_label: Label
+var _message_label: Label
+var _bottom: Control
+var _build_row: HBoxContainer
+var _build_buttons: Array[Button] = []
+var _info_label: Label
+var _upgrade_button: Button
+var _choice_overlay: Control
+var _choice_list: VBoxContainer
+var _end_overlay: Control
+var _end_label: Label
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_top_bar()
+	_build_bottom()
+	_build_choice_overlay()
+	_build_end_overlay()
+	_bottom.visible = false
+	_end_overlay.visible = false
+
+
+# --- Called by LaneMatch ----------------------------------------------------
+
+func show_faction_choice(factions: Array[FactionData]) -> void:
+	for child: Node in _choice_list.get_children():
+		child.queue_free()
+	for i: int in factions.size():
+		var faction: FactionData = factions[i]
+		var button := _make_button("%s\n%s" % [faction.display_name, faction.description])
+		button.custom_minimum_size = Vector2(460, 90)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.pressed.connect(func() -> void: faction_chosen.emit(i))
+		_choice_list.add_child(button)
+	_choice_overlay.visible = true
+
+
+func set_player_side(side: LaneSide) -> void:
+	_side = side
+	_choice_overlay.visible = false
+	_bottom.visible = true
+	for button: Button in _build_buttons:
+		button.queue_free()
+	_build_buttons.clear()
+	for i: int in side.faction.buildings.size():
+		var building: BuildingData = side.faction.buildings[i]
+		var button := _make_button("")
+		button.custom_minimum_size = Vector2(130, 64)
+		button.tooltip_text = _building_tooltip(building)
+		button.pressed.connect(func() -> void: build_pressed.emit(i))
+		_build_row.add_child(button)
+		_build_buttons.append(button)
+	_refresh()
+
+
+func set_wave(number: int, time_left: float) -> void:
+	_wave_number = number
+	_wave_time_left = time_left
+
+
+func show_selection(unit: Unit) -> void:
+	_selected = unit
+	_refresh()
+
+
+func show_message(text: String) -> void:
+	_message_label.text = text
+	_message_label.visible = true
+	_message_left = MESSAGE_TIME
+
+
+func show_end(won: bool) -> void:
+	_end_label.text = "Победа!" if won else "Поражение"
+	_end_label.add_theme_color_override("font_color",
+		Color(1.0, 0.85, 0.3) if won else Color(1.0, 0.4, 0.35))
+	_end_overlay.visible = true
+
+
+# --- Refresh ----------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _message_left > 0.0:
+		_message_left -= delta
+		if _message_left <= 0.0:
+			_message_label.visible = false
+	_refresh_left -= delta
+	if _refresh_left <= 0.0:
+		_refresh_left = REFRESH_TIME
+		_refresh()
+
+
+func _refresh() -> void:
+	if _side == null:
+		return
+	var wave_text: String = "Первая волна через %d с" % ceili(_wave_time_left) if _wave_number == 0 \
+		else "Волна %d · следующая через %d с" % [_wave_number, ceili(_wave_time_left)]
+	var enemy_text: String = ""
+	if _side.enemy != null:
+		enemy_text = "   |   Враг: %s, построек %d" % [_side.enemy.faction.display_name, _side.enemy.buildings.size()]
+	_top_label.text = "Золото: %d   |   Постройки: %d/%d   |   Войска: %d   |   %s%s" % [
+		_side.gold, _side.buildings.size(), _side.rules.max_buildings, _side.get_alive_troops(),
+		wave_text, enemy_text]
+	for i: int in _build_buttons.size():
+		var building: BuildingData = _side.faction.buildings[i]
+		_build_buttons[i].text = "%d. %s\n%d золота" % [i + 1, building.display_name, building.cost]
+		_build_buttons[i].modulate = Color.WHITE if _side.gold >= building.cost else Color(1, 1, 1, 0.5)
+	_refresh_info()
+
+
+func _refresh_info() -> void:
+	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
+		_selected = null
+		_info_label.text = "Клавиши 1–%d или кнопки слева: построить.\nЛКМ по зданию: выбрать, U: улучшить.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+			% _build_buttons.size()
+		_upgrade_button.visible = false
+		return
+	var building: LaneBuilding = _selected as LaneBuilding
+	if building != null:
+		_info_label.text = _building_info(building)
+		var own: bool = _side.buildings.has(building)
+		var next: BuildingUpgrade = building.get_next_upgrade()
+		_upgrade_button.visible = own and next != null
+		if next != null:
+			_upgrade_button.text = "Улучшить (U): %d золота" % next.cost
+			_upgrade_button.disabled = _side.gold < next.cost
+	else:
+		_info_label.text = _trooper_info(_selected)
+		_upgrade_button.visible = false
+
+
+func _building_info(building: LaneBuilding) -> String:
+	var data: BuildingData = building.building
+	var owner_text: String = "ваше" if building.team == _side.team else "враг"
+	var lines: PackedStringArray = []
+	if building.is_castle:
+		lines.append("%s (%s). Падёт замок — партия проиграна." % [data.display_name, owner_text])
+	else:
+		lines.append("%s (%s) · улучшений %d/%d" % [data.display_name, owner_text, building.level, data.get_max_level()])
+	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
+	if data.unit_data != null:
+		lines.append("Каждую волну: %s ×%d (+%d%% здоровья, +%d%% урона)" % [data.unit_data.display_name,
+			data.units_per_wave, roundi(building.get_troop_health_bonus() * 100.0),
+			roundi(building.get_troop_damage_bonus() * 100.0)])
+	for i: int in data.upgrades.size():
+		var upgrade: BuildingUpgrade = data.upgrades[i]
+		if upgrade.skill == null:
+			continue
+		var mark: String = "✓" if i < building.level else "%d." % (i + 1)
+		var kind: String = "активный" if upgrade.skill.is_active() else "пассивный"
+		lines.append("  %s %s (%s): %s" % [mark, upgrade.skill.display_name, kind, upgrade.skill.describe()])
+	return "\n".join(lines)
+
+
+func _trooper_info(unit: Unit) -> String:
+	var lines: PackedStringArray = []
+	var owner_text: String = "ваш" if unit.team == _side.team else "враг"
+	lines.append("%s (%s)" % [unit.data.display_name, owner_text])
+	lines.append("Здоровье %d/%d · урон %d · броня %.0f · дальность %.1f м" % [roundi(unit.health),
+		roundi(unit.get_max_health()), roundi(unit.get_attack_damage()), unit.get_armor(), unit.data.attack_range])
+	var soldier: LaneSoldier = unit.get_node_or_null("LaneSoldier") as LaneSoldier
+	if soldier != null:
+		lines.append("Из здания: %s" % soldier.source_name)
+		for skill: UnitSkill in soldier.skills:
+			lines.append("  ✓ %s: %s" % [skill.display_name, skill.describe()])
+	return "\n".join(lines)
+
+
+func _building_tooltip(building: BuildingData) -> String:
+	var text: String = "%s — %d золота\n%s" % [building.display_name, building.cost, building.description]
+	if building.unit_data != null:
+		var unit: UnitData = building.unit_data
+		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d)" % [unit.display_name,
+			building.units_per_wave, roundi(unit.max_health), roundi(unit.attack_damage)]
+	for i: int in building.upgrades.size():
+		var upgrade: BuildingUpgrade = building.upgrades[i]
+		if upgrade.skill != null:
+			text += "\nУлучшение %d (%d з.): %s" % [i + 1, upgrade.cost, upgrade.skill.display_name]
+	return text
+
+
+# --- Building the screen ----------------------------------------------------
+
+func _build_top_bar() -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(panel)
+	_top_label = Label.new()
+	_top_label.add_theme_font_size_override("font_size", FONT_SIZE)
+	_top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	panel.add_child(_top_label)
+	_message_label = Label.new()
+	_message_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_message_label.position.y = 44.0
+	_message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_message_label.add_theme_font_size_override("font_size", 20)
+	_message_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_message_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_message_label.add_theme_constant_override("outline_size", 6)
+	_message_label.visible = false
+	add_child(_message_label)
+
+
+func _build_bottom() -> void:
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_top = -170.0
+	row.add_theme_constant_override("separation", 6)
+	add_child(row)
+	_bottom = row
+	var build_panel := PanelContainer.new()
+	row.add_child(build_panel)
+	var build_column := VBoxContainer.new()
+	build_panel.add_child(build_column)
+	var title := Label.new()
+	title.text = "Постройки"
+	title.add_theme_font_size_override("font_size", FONT_SIZE)
+	build_column.add_child(title)
+	_build_row = HBoxContainer.new()
+	build_column.add_child(_build_row)
+	var info_panel := PanelContainer.new()
+	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info_panel)
+	var info_column := VBoxContainer.new()
+	info_panel.add_child(info_column)
+	_info_label = Label.new()
+	_info_label.add_theme_font_size_override("font_size", 14)
+	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info_column.add_child(_info_label)
+	_upgrade_button = _make_button("Улучшить")
+	_upgrade_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_upgrade_button.pressed.connect(func() -> void: upgrade_pressed.emit())
+	info_column.add_child(_upgrade_button)
+
+
+func _build_choice_overlay() -> void:
+	var column: VBoxContainer = _make_overlay("Битва баз: выберите фракцию")
+	_choice_overlay = column.get_meta(&"overlay")
+	_choice_list = VBoxContainer.new()
+	_choice_list.add_theme_constant_override("separation", 10)
+	column.add_child(_choice_list)
+	var hint := Label.new()
+	hint.text = "Компьютер возьмёт другую фракцию. Разрушьте его главное здание."
+	column.add_child(hint)
+
+
+func _build_end_overlay() -> void:
+	var column: VBoxContainer = _make_overlay("")
+	_end_overlay = column.get_meta(&"overlay")
+	_end_label = column.get_child(0) as Label
+	_end_label.add_theme_font_size_override("font_size", 40)
+	var again := _make_button("Ещё раз")
+	again.pressed.connect(func() -> void: restart_pressed.emit())
+	column.add_child(again)
+	var menu := _make_button("В главное меню")
+	menu.pressed.connect(func() -> void: menu_pressed.emit())
+	column.add_child(menu)
+
+
+## Dark full-screen layer with a centered panel; returns the panel's column.
+func _make_overlay(title_text: String) -> VBoxContainer:
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.0, 0.0, 0.0, 0.6)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var panel := PanelContainer.new()
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	for side_name: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		margin.add_theme_constant_override(side_name, 20)
+	panel.add_child(margin)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	margin.add_child(column)
+	var title := Label.new()
+	title.text = title_text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	column.add_child(title)
+	column.set_meta(&"overlay", overlay)
+	overlay.visible = false
+	return column
+
+
+func _make_button(text: String) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", FONT_SIZE)
+	return button

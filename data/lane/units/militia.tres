@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_cb0d4"]
+
+[resource]
+script = ExtResource("1_cb0d4")
+display_name = "Ополченец"
+max_health = 160.0
+body_radius = 0.45
+gold_reward = 3
+move_speed = 3.2
+turn_speed = 400.0
+attack_damage = 9.0
+attack_cooldown = 1.6
+attack_point = 0.4
+attack_backswing = 0.4
+acquire_range = 7.0

@@ -1,8 +1,9 @@
 extends Control
-## Main menu: Play, Settings, Quit. Shows the build number in the corner.
+## Main menu: Play, "Битва баз" (second mode), Settings, Quit. Shows the build number in the corner.
 
 @onready var _menu_buttons: Control = %MenuButtons
 @onready var _play_button: Button = %PlayButton
+@onready var _lane_button: Button = %LaneButton
 @onready var _settings_button: Button = %SettingsButton
 @onready var _quit_button: Button = %QuitButton
 @onready var _settings_panel: SettingsPanel = %SettingsPanel
@@ -11,6 +12,7 @@ extends Control
 
 func _ready() -> void:
 	_play_button.pressed.connect(_on_play_pressed)
+	_lane_button.pressed.connect(_on_lane_pressed)
 	_settings_button.pressed.connect(_on_settings_pressed)
 	_quit_button.pressed.connect(_on_quit_pressed)
 	_settings_panel.closed.connect(_on_settings_closed)
@@ -27,6 +29,10 @@ func _build_version() -> String:
 
 func _on_play_pressed() -> void:
 	get_tree().change_scene_to_file(ScenePaths.GAME)
+
+
+func _on_lane_pressed() -> void:
+	get_tree().change_scene_to_file(ScenePaths.LANE_GAME)
 
 
 func _on_settings_pressed() -> void:

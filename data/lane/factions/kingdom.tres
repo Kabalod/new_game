@@ -1,0 +1,226 @@
+[gd_resource type="Resource" script_class="FactionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/building_data.gd" id="1_opnv3"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_4654e"]
+[ext_resource type="Resource" path="res://data/lane/units/swordsman.tres" id="3_leeya"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_grunt.tscn" id="4_ug3rr"]
+[ext_resource type="Script" path="res://scripts/lane/building_upgrade.gd" id="5_dmu5q"]
+[ext_resource type="Script" path="res://scripts/lane/stat_skill.gd" id="6_ifx5j"]
+[ext_resource type="Script" path="res://scripts/lane/on_hit_skill.gd" id="7_y5fet"]
+[ext_resource type="Resource" path="res://data/lane/abilities/war_stomp.tres" id="8_2bmj0"]
+[ext_resource type="Script" path="res://scripts/lane/cast_skill.gd" id="9_gr0pl"]
+[ext_resource type="Resource" path="res://data/lane/units/archer.tres" id="10_a538l"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_archer.tscn" id="11_kb17i"]
+[ext_resource type="Resource" path="res://data/lane/abilities/rush.tres" id="12_yrjoa"]
+[ext_resource type="Resource" path="res://data/lane/units/mage.tres" id="13_hut8u"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_warlock.tscn" id="14_7rla0"]
+[ext_resource type="Resource" path="res://data/lane/abilities/heal_wave.tres" id="15_i8kww"]
+[ext_resource type="Resource" path="res://data/lane/abilities/fire_nova.tres" id="16_lqbe3"]
+[ext_resource type="Resource" path="res://data/lane/units/militia.tres" id="17_r5wxo"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="18_xmney"]
+[ext_resource type="Script" path="res://scripts/lane/faction_data.gd" id="19_axsmy"]
+
+[sub_resource type="Resource" id="Resource_nf5jb"]
+script = ExtResource("2_4654e")
+display_name = "Казарма"
+max_health = 600.0
+body_radius = 1.3
+armor = 3.0
+gold_reward = 40
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_wvq88"]
+script = ExtResource("6_ifx5j")
+bonus_health = 80.0
+display_name = "Закалка"
+
+[sub_resource type="Resource" id="Resource_1f52n"]
+script = ExtResource("5_dmu5q")
+cost = 110
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_wvq88")
+
+[sub_resource type="Resource" id="Resource_d3tcf"]
+script = ExtResource("7_y5fet")
+crit_chance = 0.2
+display_name = "Точный удар"
+
+[sub_resource type="Resource" id="Resource_30vwr"]
+script = ExtResource("5_dmu5q")
+cost = 170
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_d3tcf")
+
+[sub_resource type="Resource" id="Resource_gtmyu"]
+script = ExtResource("9_gr0pl")
+ability = ExtResource("8_2bmj0")
+trigger_range = 1.0
+display_name = "Сокрушающий удар"
+
+[sub_resource type="Resource" id="Resource_1bong"]
+script = ExtResource("5_dmu5q")
+cost = 260
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_gtmyu")
+
+[sub_resource type="Resource" id="Resource_pkscv"]
+script = ExtResource("1_opnv3")
+display_name = "Казарма"
+description = "Крепкие мечники ближнего боя."
+stats = SubResource("Resource_nf5jb")
+unit_scene = ExtResource("4_ug3rr")
+unit_data = ExtResource("3_leeya")
+upgrades = Array[ExtResource("5_dmu5q")]([SubResource("Resource_1f52n"), SubResource("Resource_30vwr"), SubResource("Resource_1bong")])
+
+[sub_resource type="Resource" id="Resource_uqq6t"]
+script = ExtResource("2_4654e")
+display_name = "Стрельбище"
+max_health = 550.0
+body_radius = 1.3
+armor = 2.0
+gold_reward = 40
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_utpju"]
+script = ExtResource("6_ifx5j")
+bonus_damage = 5.0
+display_name = "Меткость"
+
+[sub_resource type="Resource" id="Resource_lj7rk"]
+script = ExtResource("5_dmu5q")
+cost = 120
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_utpju")
+
+[sub_resource type="Resource" id="Resource_dxq85"]
+script = ExtResource("9_gr0pl")
+ability = ExtResource("12_yrjoa")
+trigger_range = 6.0
+display_name = "Рывок"
+
+[sub_resource type="Resource" id="Resource_2l3uv"]
+script = ExtResource("5_dmu5q")
+cost = 180
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_dxq85")
+
+[sub_resource type="Resource" id="Resource_88f32"]
+script = ExtResource("7_y5fet")
+crit_chance = 0.25
+display_name = "Пробивающие стрелы"
+
+[sub_resource type="Resource" id="Resource_5cbh7"]
+script = ExtResource("5_dmu5q")
+cost = 260
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_88f32")
+
+[sub_resource type="Resource" id="Resource_sq1qq"]
+script = ExtResource("1_opnv3")
+display_name = "Стрельбище"
+description = "Лучники: бьют издалека, но хрупкие."
+cost = 120
+stats = SubResource("Resource_uqq6t")
+unit_scene = ExtResource("11_kb17i")
+unit_data = ExtResource("10_a538l")
+upgrades = Array[ExtResource("5_dmu5q")]([SubResource("Resource_lj7rk"), SubResource("Resource_2l3uv"), SubResource("Resource_5cbh7")])
+height = 2.2
+
+[sub_resource type="Resource" id="Resource_ds33w"]
+script = ExtResource("2_4654e")
+display_name = "Башня магов"
+max_health = 500.0
+body_radius = 1.3
+armor = 2.0
+gold_reward = 50
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_rgrty"]
+script = ExtResource("6_ifx5j")
+bonus_health = 60.0
+display_name = "Стойкость"
+
+[sub_resource type="Resource" id="Resource_vvpjl"]
+script = ExtResource("5_dmu5q")
+cost = 140
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_rgrty")
+
+[sub_resource type="Resource" id="Resource_u7344"]
+script = ExtResource("9_gr0pl")
+ability = ExtResource("15_i8kww")
+trigger_range = 7.0
+display_name = "Лечебная волна"
+
+[sub_resource type="Resource" id="Resource_e8jcp"]
+script = ExtResource("5_dmu5q")
+cost = 200
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_u7344")
+
+[sub_resource type="Resource" id="Resource_fwgmu"]
+script = ExtResource("9_gr0pl")
+ability = ExtResource("16_lqbe3")
+trigger_range = 2.5
+display_name = "Огненная вспышка"
+
+[sub_resource type="Resource" id="Resource_1ajfl"]
+script = ExtResource("5_dmu5q")
+cost = 300
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_fwgmu")
+
+[sub_resource type="Resource" id="Resource_0phsw"]
+script = ExtResource("1_opnv3")
+display_name = "Башня магов"
+description = "Маги: магический урон, броня от него не спасает."
+cost = 160
+stats = SubResource("Resource_ds33w")
+unit_scene = ExtResource("14_7rla0")
+unit_data = ExtResource("13_hut8u")
+upgrades = Array[ExtResource("5_dmu5q")]([SubResource("Resource_vvpjl"), SubResource("Resource_e8jcp"), SubResource("Resource_1ajfl")])
+height = 3.2
+
+[sub_resource type="Resource" id="Resource_jjc6t"]
+script = ExtResource("2_4654e")
+display_name = "Цитадель"
+max_health = 4000.0
+body_radius = 3.0
+armor = 5.0
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_mqj4a"]
+script = ExtResource("1_opnv3")
+display_name = "Цитадель"
+description = "Главное здание. Каждую волну выпускает ополченцев."
+cost = 0
+stats = SubResource("Resource_jjc6t")
+unit_scene = ExtResource("18_xmney")
+unit_data = ExtResource("17_r5wxo")
+units_per_wave = 2
+height = 4.0
+
+[resource]
+script = ExtResource("19_axsmy")
+display_name = "Королевство"
+description = "Мечники, лучники и маги. Ровная армия с лечением и сильными ударами."
+color = Color(0.95, 0.78, 0.3, 1)
+castle = SubResource("Resource_mqj4a")
+buildings = Array[ExtResource("1_opnv3")]([SubResource("Resource_pkscv"), SubResource("Resource_sq1qq"), SubResource("Resource_0phsw")])

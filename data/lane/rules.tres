@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="LaneRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/faction_data.gd" id="1_3bmgn"]
+[ext_resource type="Resource" path="res://data/lane/factions/kingdom.tres" id="2_toh7w"]
+[ext_resource type="Resource" path="res://data/lane/factions/horde.tres" id="3_aiphp"]
+[ext_resource type="Script" path="res://scripts/lane/lane_rules.gd" id="4_2dih7"]
+
+[resource]
+script = ExtResource("4_2dih7")
+max_units_per_side = 100
+factions = Array[ExtResource("1_3bmgn")]([ExtResource("2_toh7w"), ExtResource("3_aiphp")])

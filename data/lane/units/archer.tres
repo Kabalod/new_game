@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/arrow.tscn" id="1_trikd"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_d1wff"]
+
+[resource]
+script = ExtResource("2_d1wff")
+display_name = "Лучник"
+max_health = 150.0
+body_radius = 0.35
+gold_reward = 5
+move_speed = 3.0
+turn_speed = 400.0
+attack_damage = 13.0
+attack_range = 6.0
+attack_cooldown = 1.6
+attack_point = 0.4
+attack_backswing = 0.4
+projectile_scene = ExtResource("1_trikd")
+projectile_speed = 16.0
+acquire_range = 8.0

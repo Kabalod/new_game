@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/lane_building.gd" id="1_wt1di"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="2_dorod"]
+
+[node name="LaneBuilding" type="CharacterBody3D" unique_id=467053158]
+collision_layer = 4
+collision_mask = 0
+motion_mode = 1
+script = ExtResource("1_wt1di")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1517730896]
+
+[node name="Visual" type="Node3D" parent="." unique_id=1028983143]
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1706618071]
+height = 2.0
+
+[node name="NavigationObstacle3D" type="NavigationObstacle3D" parent="." unique_id=1420931068]
+affect_navigation_mesh = true
+avoidance_enabled = false
+
+[node name="HealthBar" parent="." unique_id=1300000001 instance=ExtResource("2_dorod")]

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_ttide"]
+
+[resource]
+script = ExtResource("1_ttide")
+display_name = "Огр"
+max_health = 420.0
+body_radius = 0.9
+armor = 3.0
+gold_reward = 12
+move_speed = 2.8
+turn_speed = 400.0
+attack_damage = 24.0
+attack_range = 1.2
+attack_cooldown = 2.0
+attack_point = 0.6
+attack_backswing = 0.6
+acquire_range = 7.0

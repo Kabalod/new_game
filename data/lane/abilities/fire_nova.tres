@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/stomp_effect.gd" id="1_0ovae"]
+[ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_qmp30"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="3_t2rqn"]
+
+[sub_resource type="Resource" id="Resource_8ok8t"]
+script = ExtResource("1_0ovae")
+damage = PackedFloat32Array(70)
+radius = 3.5
+wave_scene = ExtResource("2_qmp30")
+
+[resource]
+script = ExtResource("3_t2rqn")
+display_name = "Огненная вспышка"
+short_name = "Огненная вспышка"
+required_hero_levels = PackedInt32Array(1)
+mana_cost = PackedFloat32Array(0)
+cooldown = PackedFloat32Array(10)
+effect = SubResource("Resource_8ok8t")

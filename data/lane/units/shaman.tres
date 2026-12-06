@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="1_8mo3s"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_1aask"]
+
+[resource]
+script = ExtResource("2_1aask")
+display_name = "Шаман"
+max_health = 140.0
+body_radius = 0.35
+gold_reward = 6
+move_speed = 2.9
+turn_speed = 400.0
+attack_damage = 15.0
+attack_range = 6.0
+attack_cooldown = 2.0
+attack_point = 0.4
+attack_backswing = 0.4
+projectile_scene = ExtResource("1_8mo3s")
+projectile_speed = 11.0
+attack_is_magic = true
+acquire_range = 8.0

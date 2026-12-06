@@ -1,0 +1,35 @@
+class_name BuildingData
+extends Resource
+## A building of the "Битва баз" mode: what it costs, which troops it sends every wave
+## and its upgrades (each upgrade makes its troops stronger and teaches them a skill).
+
+@export var display_name: String = "Building"
+@export_multiline var description: String = ""
+@export_range(0, 10000) var cost: int = 100
+## The building's own health, armor, size (body_radius) and the gold for destroying it.
+@export var stats: UnitData
+
+@export_group("Troops")
+## How the troops look (any unit scene; its own data is replaced by `unit_data`).
+@export var unit_scene: PackedScene
+@export var unit_data: UnitData
+## Troops sent every wave.
+@export_range(0, 20) var units_per_wave: int = 1
+
+@export_group("Upgrades")
+## In order: the first entry is upgrade 1. Usually three.
+@export var upgrades: Array[BuildingUpgrade] = []
+
+@export_group("Look")
+@export_range(1.0, 10.0, 0.1) var height: float = 2.4
+
+
+func get_max_level() -> int:
+	return upgrades.size()
+
+
+## The upgrade that takes a building from `level` to `level + 1`, or null at the top.
+func get_next_upgrade(level: int) -> BuildingUpgrade:
+	if level < 0 or level >= upgrades.size():
+		return null
+	return upgrades[level]

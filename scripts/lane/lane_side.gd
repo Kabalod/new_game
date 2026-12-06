@@ -1,0 +1,269 @@
+class_name LaneSide
+extends Node
+## One player of the "Битва баз" mode (you or the computer): gold, castle, buildings and troops.
+## Every wave the castle and every building send their troops toward the enemy castle.
+## Building and upgrading go through `build` and `upgrade`; they answer with an error text
+## ("" = done) that the HUD can show.
+
+signal gold_changed(gold: int)
+## A building was built, upgraded or destroyed.
+signal buildings_changed
+signal castle_destroyed
+
+## How many random spots to try when placing a new trooper.
+const SPAWN_ATTEMPTS: int = 20
+## Troops appear this far in front of the building's wall.
+const SPAWN_GAP: float = 1.2
+## Two buildings must stand at least this far apart (wall to wall), so troops fit between them.
+const BUILDING_GAP: float = 1.0
+
+var team: Unit.Team = Unit.Team.PLAYER
+var faction: FactionData
+var rules: LaneRules
+var gold: int = 0
+var castle: LaneBuilding
+## Built buildings, without the castle.
+var buildings: Array[LaneBuilding] = []
+## Where this side may build (X and Z on the ground).
+var zone: Rect2 = Rect2()
+## +1: troops walk toward +X; −1: toward −X.
+var forward: float = 1.0
+var enemy: LaneSide
+var color: Color = Color.WHITE
+
+var _building_scene: PackedScene
+var _buildings_root: Node3D
+var _units_root: Node3D
+var _income_left: float = 0.0
+var _alive_troops: int = 0
+var _running: bool = false
+
+
+func setup(side_team: Unit.Team, side_faction: FactionData, match_rules: LaneRules, side_color: Color,
+		build_zone: Rect2, direction: float, building_scene: PackedScene, buildings_root: Node3D,
+		units_root: Node3D) -> void:
+	team = side_team
+	faction = side_faction
+	rules = match_rules
+	color = side_color
+	zone = build_zone
+	forward = direction
+	_building_scene = building_scene
+	_buildings_root = buildings_root
+	_units_root = units_root
+	gold = rules.start_gold
+
+
+## Puts the castle at `point` (once, at the start).
+func place_castle(point: Vector3) -> void:
+	castle = _make_building(faction.castle, point, true)
+	castle.died.connect(func() -> void: castle_destroyed.emit())
+
+
+## Starts the gold income.
+func start() -> void:
+	_running = true
+	_income_left = rules.income_interval
+
+
+func stop() -> void:
+	_running = false
+
+
+func _process(delta: float) -> void:
+	if not _running:
+		return
+	_income_left -= delta
+	if _income_left <= 0.0:
+		_income_left += rules.income_interval
+		add_gold(rules.income_amount)
+
+
+func add_gold(amount: int) -> void:
+	if amount == 0:
+		return
+	gold += amount
+	gold_changed.emit(gold)
+
+
+func get_alive_troops() -> int:
+	return _alive_troops
+
+
+# --- Building ---------------------------------------------------------------
+
+## The grid spot nearest to `point` (buildings stand only on grid spots).
+func snap_to_grid(point: Vector3) -> Vector3:
+	var step: float = rules.build_grid_step
+	var x: float = zone.position.x + (floorf((point.x - zone.position.x) / step) + 0.5) * step
+	var z: float = zone.position.y + (floorf((point.z - zone.position.y) / step) + 0.5) * step
+	return Vector3(x, 0.0, z)
+
+
+## All grid spots of the build zone.
+func get_grid_spots() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var step: float = rules.build_grid_step
+	var columns: int = floori(zone.size.x / step)
+	var rows: int = floori(zone.size.y / step)
+	for column: int in columns:
+		for row: int in rows:
+			spots.append(Vector3(zone.position.x + (column + 0.5) * step, 0.0,
+				zone.position.y + (row + 0.5) * step))
+	return spots
+
+
+## Why `building` can't be built at `point` (already snapped), or "" if it can.
+## `check_gold = false` checks only the place.
+func check_build(building: BuildingData, point: Vector3, check_gold: bool = true) -> String:
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	if buildings.size() >= rules.max_buildings:
+		return "Достигнут лимит построек (%d)" % rules.max_buildings
+	if check_gold and gold < building.cost:
+		return "Не хватает золота"
+	if not zone.has_point(Vector2(point.x, point.z)):
+		return "Строить можно только на своей площадке"
+	var radius: float = building.stats.body_radius
+	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
+		var unit: Unit = node as Unit
+		if unit == null or unit.is_dead:
+			continue
+		var flat := Vector2(unit.global_position.x - point.x, unit.global_position.z - point.z)
+		var gap: float = BUILDING_GAP if unit is LaneBuilding else 0.1
+		if flat.length() < radius + unit.data.body_radius + gap:
+			return "Место занято"
+	return ""
+
+
+## Builds `building` at `point` (snapped to the grid). Returns an error text, "" if built.
+func build(building: BuildingData, point: Vector3) -> String:
+	var spot: Vector3 = snap_to_grid(point)
+	var problem: String = check_build(building, spot)
+	if not problem.is_empty():
+		return problem
+	add_gold(-building.cost)
+	var instance: LaneBuilding = _make_building(building, spot, false)
+	buildings.append(instance)
+	instance.died.connect(_on_building_died.bind(instance))
+	buildings_changed.emit()
+	return ""
+
+
+## Upgrades a building of this side. Returns an error text, "" if done.
+func upgrade(target: LaneBuilding) -> String:
+	if target == null or not is_instance_valid(target) or target.is_dead or not buildings.has(target):
+		return "Это не ваше здание"
+	var next: BuildingUpgrade = target.get_next_upgrade()
+	if next == null:
+		return "Здание уже улучшено до предела"
+	if gold < next.cost:
+		return "Не хватает золота"
+	add_gold(-next.cost)
+	target.apply_upgrade()
+	buildings_changed.emit()
+	return ""
+
+
+func _make_building(building: BuildingData, point: Vector3, as_castle: bool) -> LaneBuilding:
+	var instance: LaneBuilding = _building_scene.instantiate()
+	instance.setup(building, team, color, faction.color, as_castle)
+	_buildings_root.add_child(instance, true)
+	instance.global_position = point
+	# The door (front, −Z) looks at the enemy.
+	instance.rotation.y = atan2(-forward, 0.0)
+	return instance
+
+
+func _on_building_died(building: LaneBuilding) -> void:
+	buildings.erase(building)
+	buildings_changed.emit()
+
+
+# --- Waves ------------------------------------------------------------------
+
+## Every building (castle first) sends its troops.
+func spawn_wave() -> void:
+	if castle == null or castle.is_dead:
+		return
+	_spawn_from(castle)
+	for building: LaneBuilding in buildings:
+		_spawn_from(building)
+
+
+func _spawn_from(building: LaneBuilding) -> void:
+	var data: BuildingData = building.building
+	if data.unit_scene == null or data.unit_data == null:
+		return
+	for i: int in data.units_per_wave:
+		if _alive_troops >= rules.max_units_per_side:
+			return
+		_spawn_trooper(building)
+
+
+func _spawn_trooper(building: LaneBuilding) -> void:
+	var data: BuildingData = building.building
+	var unit: Unit = data.unit_scene.instantiate()
+	# The scene may be a wave enemy: its own brain and stats are replaced.
+	var old_ai: Node = unit.get_node_or_null("EnemyAI")
+	if old_ai != null:
+		unit.remove_child(old_ai)
+		old_ai.free()
+	unit.data = data.unit_data
+	unit.team = team
+	unit.health_multiplier = 1.0 + building.get_troop_health_bonus()
+	unit.damage_multiplier = 1.0 + building.get_troop_damage_bonus()
+	_paint(unit)
+	var soldier := LaneSoldier.new()
+	soldier.name = "LaneSoldier"
+	soldier.goal = enemy.castle.global_position if enemy != null and enemy.castle != null else Vector3.ZERO
+	soldier.source_name = data.display_name
+	soldier.skills = building.get_troop_skills()
+	unit.add_child(soldier)
+	# The spot is found before the unit joins the scene, so it doesn't count itself.
+	var front: Vector3 = building.global_position \
+		+ Vector3(forward, 0.0, 0.0) * (building.data.body_radius + SPAWN_GAP + unit.data.body_radius)
+	unit.position = _units_root.to_local(_find_spawn_spot(front, unit.data.body_radius))
+	unit.rotation.y = atan2(-forward, 0.0)
+	_units_root.add_child(unit, true)
+	for skill: UnitSkill in soldier.skills:
+		skill.attach(unit)
+	_alive_troops += 1
+	unit.tree_exited.connect(func() -> void: _alive_troops -= 1)
+	unit.killed_unit.connect(_on_trooper_killed)
+
+
+## Team color on the body, so both armies are easy to tell apart.
+func _paint(unit: Unit) -> void:
+	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
+	if body == null:
+		return
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	body.material_override = material
+
+
+func _on_trooper_killed(victim: Unit) -> void:
+	add_gold(victim.data.gold_reward)
+
+
+## A free spot near `center` (bodies must not overlap). The circle grows if it is crowded.
+func _find_spawn_spot(center: Vector3, radius: float) -> Vector3:
+	for attempt: int in SPAWN_ATTEMPTS:
+		var reach: float = 0.5 + attempt * 0.3
+		var offset := Vector2.from_angle(randf() * TAU) * randf() * reach
+		var spot: Vector3 = center + Vector3(offset.x, 0.0, offset.y)
+		if _is_spot_free(spot, radius):
+			return spot
+	return center
+
+
+func _is_spot_free(spot: Vector3, radius: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
+		var unit: Unit = node as Unit
+		if unit == null or unit.is_dead:
+			continue
+		var flat := Vector2(unit.global_position.x - spot.x, unit.global_position.z - spot.z)
+		if flat.length() < unit.data.body_radius + radius + 0.05:
+			return false
+	return true

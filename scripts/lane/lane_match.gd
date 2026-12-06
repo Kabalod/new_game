@@ -1,0 +1,133 @@
+class_name LaneMatch
+extends Node3D
+## Root of the "Битва баз" mode. Order of a match:
+##   faction choice → both castles appear → every `wave_interval` seconds both sides send troops →
+##   the side whose castle falls loses.
+## The player builds through LaneController; the computer plays with LaneAI.
+
+@export var rules: LaneRules
+@export var building_scene: PackedScene
+@export_group("Map")
+## Its walkable surface is baked again whenever a building appears or falls.
+@export var navigation_region: NavigationRegion3D
+@export var buildings_root: Node3D
+@export var units_root: Node3D
+@export var player_castle_point: Marker3D
+@export var enemy_castle_point: Marker3D
+## Where each side may build (X and Z on the ground).
+@export var player_zone: Rect2 = Rect2(-48.0, -20.0, 24.0, 40.0)
+@export var enemy_zone: Rect2 = Rect2(24.0, -20.0, 24.0, 40.0)
+@export_group("Parts")
+@export var controller: LaneController
+@export var hud: LaneHud
+@export var camera_rig: CameraRig
+
+var player: LaneSide
+var enemy: LaneSide
+var wave_number: int = 0
+var running: bool = false
+
+var _wave_left: float = 0.0
+var _rebake_pending: bool = false
+
+
+func _ready() -> void:
+	assert(rules != null and not rules.factions.is_empty(), "LaneMatch needs LaneRules with factions")
+	hud.faction_chosen.connect(start)
+	hud.build_pressed.connect(controller.start_placement)
+	hud.upgrade_pressed.connect(controller.upgrade_selected)
+	hud.restart_pressed.connect(_on_restart_pressed)
+	hud.menu_pressed.connect(_on_menu_pressed)
+	controller.selection_changed.connect(hud.show_selection)
+	controller.message.connect(hud.show_message)
+	navigation_region.bake_finished.connect(_on_bake_finished)
+	hud.show_faction_choice(rules.factions)
+
+
+## Starts the match: the player plays faction `index`, the computer another one.
+func start(index: int) -> void:
+	if running:
+		return
+	var player_faction: FactionData = rules.factions[index]
+	var others: Array[FactionData] = rules.factions.filter(
+		func(f: FactionData) -> bool: return f != player_faction)
+	var enemy_faction: FactionData = others.pick_random() if not others.is_empty() else player_faction
+	player = _make_side("PlayerSide", Unit.Team.PLAYER, player_faction, rules.player_color, player_zone,
+		1.0, player_castle_point.global_position)
+	enemy = _make_side("EnemySide", Unit.Team.ENEMY, enemy_faction, rules.enemy_color, enemy_zone,
+		-1.0, enemy_castle_point.global_position)
+	player.enemy = enemy
+	enemy.enemy = player
+	var ai := LaneAI.new()
+	ai.name = "LaneAI"
+	enemy.add_child(ai)
+	player.castle_destroyed.connect(_finish.bind(false))
+	enemy.castle_destroyed.connect(_finish.bind(true))
+	# The first bake waits for the castles: troops must walk around them from the start.
+	navigation_region.bake_navigation_mesh(false)
+	controller.side = player
+	hud.set_player_side(player)
+	camera_rig.center_target = player.castle
+	camera_rig.focus_on(player.castle.global_position + Vector3(14.0, 0.0, 0.0))
+	player.start()
+	enemy.start()
+	_wave_left = rules.first_wave_delay
+	running = true
+
+
+func _make_side(side_name: String, team: Unit.Team, faction: FactionData, color: Color, zone: Rect2,
+		direction: float, castle_point: Vector3) -> LaneSide:
+	var side := LaneSide.new()
+	side.name = side_name
+	side.setup(team, faction, rules, color, zone, direction, building_scene, buildings_root, units_root)
+	add_child(side)
+	side.place_castle(castle_point)
+	side.buildings_changed.connect(_request_rebake)
+	return side
+
+
+func _process(delta: float) -> void:
+	if not running:
+		return
+	_wave_left -= delta
+	if _wave_left <= 0.0:
+		_wave_left += rules.wave_interval
+		wave_number += 1
+		player.spawn_wave()
+		enemy.spawn_wave()
+	hud.set_wave(wave_number, _wave_left)
+
+
+func _finish(player_won: bool) -> void:
+	if not running:
+		return
+	running = false
+	player.stop()
+	enemy.stop()
+	controller.cancel_placement()
+	hud.show_end(player_won)
+	get_tree().paused = true
+
+
+## Buildings cut holes in the walkable ground: bake it again (in the background).
+func _request_rebake() -> void:
+	if navigation_region.is_baking():
+		_rebake_pending = true
+		return
+	navigation_region.bake_navigation_mesh(true)
+
+
+func _on_bake_finished() -> void:
+	if _rebake_pending:
+		_rebake_pending = false
+		_request_rebake.call_deferred()
+
+
+func _on_restart_pressed() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _on_menu_pressed() -> void:
+	get_tree().paused = false
+	get_tree().change_scene_to_file(ScenePaths.MAIN_MENU)

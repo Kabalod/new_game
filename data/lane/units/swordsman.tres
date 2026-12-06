@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_doygx"]
+
+[resource]
+script = ExtResource("1_doygx")
+display_name = "Мечник"
+max_health = 240.0
+body_radius = 0.45
+armor = 2.0
+gold_reward = 5
+move_speed = 3.2
+turn_speed = 400.0
+attack_damage = 14.0
+attack_point = 0.4
+attack_backswing = 0.4
+acquire_range = 7.0

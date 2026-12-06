@@ -51,6 +51,8 @@ func _ready() -> void:
 	var window: Window = get_window()
 	window.mouse_entered.connect(func() -> void: _mouse_in_window = true)
 	window.mouse_exited.connect(func() -> void: _mouse_in_window = false)
+	# Without a hero to select (the "Битва баз" mode) WASD always pans.
+	_wasd_enabled = selection_source == null
 	if selection_source != null:
 		selection_source.selection_changed.connect(_on_selection_changed)
 		_on_selection_changed(selection_source.selected)

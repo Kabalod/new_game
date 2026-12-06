@@ -380,6 +380,11 @@ func get_attack_target() -> Unit:
 	return _order_target
 
 
+## Units with no damage (buildings) never swing.
+func can_attack() -> bool:
+	return data.attack_damage > 0.0
+
+
 ## Ranged units (with a projectile) shoot over others; melee units need a free spot.
 func is_ranged() -> bool:
 	return data.projectile_scene != null
@@ -522,6 +527,8 @@ func _chase_and_attack(delta: float) -> void:
 
 ## Stop and Hold: stand still, hit an enemy that is already in attack range.
 func _process_idle(delta: float) -> void:
+	if not can_attack():
+		return
 	var target: Unit = _attack_target if _is_valid_target(_attack_target) else null
 	if target == null or edge_distance_to(target) > data.attack_range:
 		target = find_nearest_hostile(data.attack_range)

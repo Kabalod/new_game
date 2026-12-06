@@ -104,6 +104,8 @@
 - Новые юниты ставь на свободное место (как `WaveManager._find_spawn_spot`), иначе тела появятся друг в друге.
 - Дочерние узлы-компоненты юнита слушают его сигналы: `HealthBar` (полоса HP), `OrderLabel` (отладочная надпись, F3), `EnemyAI` (мозг врага: агрессия и возврат домой). Ввод игрока превращает в приказы `PlayerController`.
 
+- Второй режим «Битва баз» (`scenes/main/lane_game.tscn`, скрипты в `scripts/lane/`, данные в `data/lane/`): `LaneMatch` ведёт партию (выбор фракции, волны, победа, перепечка навигации при стройке), `LaneSide` — один игрок (золото, замок, здания, выпуск войск), `LaneAI` — компьютер, `LaneController` — ввод (стройка с «призраком», выбор, улучшение), `LaneHud` (`scripts/ui/lane_hud.gd`) — экран режима, собранный в коде. Здание `LaneBuilding` (`scenes/lane/lane_building.tscn`) — это `Unit` без атаки (`can_attack()` = нет урона), поэтому войска бьют его как обычную цель; `NavigationObstacle3D` вырезает его из навигации. Войска — обычные сцены юнитов: `LaneSide` заменяет им данные (`BuildingData.unit_data`), убирает `EnemyAI`, красит тело в цвет стороны и добавляет `LaneSoldier` (атака с передвижением к вражескому замку). Навыки улучшений — `UnitSkill` (`StatSkill`, `OnHitSkill` + `OnHitWatcher`, `CastSkill` через `AutoCaster`).
+
 Структура папок:
 ```
 scenes/   main, units, ui, levels      — сцены (.tscn)

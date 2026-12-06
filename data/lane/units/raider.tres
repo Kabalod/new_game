@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_14uxu"]
+
+[resource]
+script = ExtResource("1_14uxu")
+display_name = "Налётчик"
+max_health = 120.0
+body_radius = 0.3
+gold_reward = 3
+move_speed = 4.5
+turn_speed = 400.0
+attack_damage = 7.0
+attack_range = 0.7
+attack_cooldown = 1.1
+attack_point = 0.4
+attack_backswing = 0.4
+acquire_range = 7.0
