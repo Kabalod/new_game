@@ -1,7 +1,8 @@
 class_name CameraRig
 extends Node3D
 ## WC3-style camera: looks down at an angle, pans with arrows or the screen edge,
-## zooms with the mouse wheel.
+## zooms with the mouse wheel. WASD pans too, but only while the hero is not selected
+## (with the hero selected those keys are orders: W skill, A attack-move, S stop).
 ## The rig itself stays on the ground at the point the camera looks at.
 ## The child Camera3D sits behind and above that point, `zoom` units away.
 
@@ -28,6 +29,8 @@ extends Node3D
 @export_group("Centering")
 ## What the "camera_center" action (Space) jumps to; usually the hero.
 @export var center_target: Node3D
+## Its selection decides whether WASD pans the camera.
+@export var selection_source: PlayerController
 
 @export_group("Limits")
 ## Area (X and Z on the ground) the look point cannot leave.
@@ -36,6 +39,8 @@ extends Node3D
 var _zoom: float = 0.0
 var _target_zoom: float = 0.0
 var _mouse_in_window: bool = true
+## True while the center target (the hero) is not selected.
+var _wasd_enabled: bool = false
 
 @onready var _camera: Camera3D = $Camera3D
 
@@ -46,8 +51,15 @@ func _ready() -> void:
 	var window: Window = get_window()
 	window.mouse_entered.connect(func() -> void: _mouse_in_window = true)
 	window.mouse_exited.connect(func() -> void: _mouse_in_window = false)
+	if selection_source != null:
+		selection_source.selection_changed.connect(_on_selection_changed)
+		_on_selection_changed(selection_source.selected)
 	_clamp_to_bounds()
 	_update_camera()
+
+
+func _on_selection_changed(selected: Node3D) -> void:
+	_wasd_enabled = selected == null or selected != center_target
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -65,6 +77,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var direction: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
+	if _wasd_enabled:
+		direction += Input.get_vector("camera_alt_left", "camera_alt_right", "camera_alt_up", "camera_alt_down")
 	direction += _edge_direction()
 	if direction != Vector2.ZERO:
 		var speed: float = pan_speed * _zoom / zoom_default

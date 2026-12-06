@@ -1,14 +1,16 @@
 class_name Unit
 extends CharacterBody3D
-## Base unit: follows orders (move, attack, stop, hold), attacks with a windup,
+## Base unit: follows orders (move, attack, attack-move, stop, hold), attacks with a windup,
 ## takes damage and dies. Hero and enemies are built on top of this script.
 ## Walking in a crowd lives in UnitMover, the looks in UnitLook.
 ##
 ## Attack cycle (times come from UnitData):
 ##   WINDUP (attack_point) → hit → BACKSWING (attack_backswing) → wait for cooldown.
 ## A new order during WINDUP cancels the hit; during BACKSWING it frees the unit at once.
+##
+## Orders given with `queued = true` (Shift) wait until the current one is done.
 
-enum Order { STOP, MOVE, ATTACK, HOLD }
+enum Order { STOP, MOVE, ATTACK, HOLD, ATTACK_MOVE }
 enum Team { PLAYER, ENEMY }
 enum AttackPhase { NONE, WINDUP, BACKSWING }
 
@@ -28,6 +30,20 @@ const BLOCKED_TIME: float = 0.8
 const BLOCKED_FINISH_DISTANCE: float = 2.5
 ## Body scale at the end of the windup (the "tension" visual).
 const WINDUP_SCALE: float = 1.2
+## How often a unit on attack-move looks around for enemies, seconds.
+const ATTACK_MOVE_SCAN_TIME: float = 0.25
+## At most this many orders wait in the queue.
+const MAX_QUEUED_ORDERS: int = 12
+## Attack-move gives up a chase when the enemy gets this much farther than acquire range.
+const ATTACK_MOVE_GIVE_UP_EXTRA: float = 4.0
+
+
+## One order waiting in the queue.
+class QueuedOrder:
+	var order: Order
+	var point: Vector3
+	## Untyped: the unit may be freed while the order waits.
+	var target: Variant
 
 ## Emitted when the unit reaches the destination of a move order.
 signal move_finished
@@ -42,6 +58,8 @@ signal stats_changed
 ## Emitted when a dead unit is brought back (heroes).
 signal revived
 signal order_changed(order: Order)
+## Emitted when orders are added to or taken from the queue.
+signal queue_changed
 signal attack_phase_changed(phase: AttackPhase)
 
 @export var data: UnitData
@@ -66,6 +84,12 @@ var _attack_target: Unit = null
 var _phase_time_left: float = 0.0
 var _cooldown_left: float = 0.0
 var _last_repath_point: Vector3 = Vector3.INF
+var _queue: Array[QueuedOrder] = []
+## Attack-move: where the unit is going while it fights whatever it meets.
+var _attack_move_point: Vector3 = Vector3.ZERO
+var _attack_move_scan_left: float = 0.0
+## Attack-move: the path must be set to the point again (after a fight).
+var _attack_move_resume: bool = false
 var _buffs: Dictionary[StringName, UnitBuff] = {}
 var _alive_collision_layer: int = 0
 var _mover: UnitMover
@@ -85,41 +109,97 @@ func _ready() -> void:
 # --- Orders -----------------------------------------------------------------
 
 ## Order: walk to a point on the ground.
-func order_move(point: Vector3) -> void:
-	if is_dead:
-		return
-	_cancel_attack()
-	_order_target = null
-	_mover.set_target(point)
-	_set_order(Order.MOVE)
+func order_move(point: Vector3, queued: bool = false) -> void:
+	_give_order(Order.MOVE, point, null, queued)
 
 
 ## Order: walk up to `target` and attack it until it dies.
-func order_attack(target: Unit) -> void:
-	if is_dead or not _is_valid_target(target):
+func order_attack(target: Unit, queued: bool = false) -> void:
+	if not _is_valid_target(target):
 		return
-	_cancel_attack()
-	_order_target = target
-	_last_repath_point = Vector3.INF
-	_set_order(Order.ATTACK)
+	_give_order(Order.ATTACK, Vector3.ZERO, target, queued)
+
+
+## Order: walk to a point and fight every enemy met on the way (A + click).
+func order_attack_move(point: Vector3, queued: bool = false) -> void:
+	_give_order(Order.ATTACK_MOVE, point, null, queued)
 
 
 ## Order: stop. The unit stands still but hits enemies already in attack range.
 func order_stop() -> void:
-	if is_dead:
-		return
-	_cancel_attack()
-	_order_target = null
-	_set_order(Order.STOP)
+	_give_order(Order.STOP, Vector3.ZERO, null, false)
 
 
 ## Order: hold position. Like stop: hits enemies in range, never walks after them.
 func order_hold() -> void:
+	_give_order(Order.HOLD, Vector3.ZERO, null, false)
+
+
+## How many orders wait after the current one.
+func get_queued_order_count() -> int:
+	return _queue.size()
+
+
+## Points of the waiting orders, in order (for markers); attack orders give the target's spot.
+func get_queued_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for entry: QueuedOrder in _queue:
+		if entry.order == Order.ATTACK:
+			if is_instance_valid(entry.target):
+				points.append((entry.target as Node3D).global_position)
+		else:
+			points.append(entry.point)
+	return points
+
+
+## A queued order waits while the unit is busy (walking or attacking); otherwise it starts now.
+## Any order without `queued` throws the queue away.
+func _give_order(order: Order, point: Vector3, target: Unit, queued: bool) -> void:
 	if is_dead:
 		return
+	var busy: bool = current_order == Order.MOVE or current_order == Order.ATTACK \
+		or current_order == Order.ATTACK_MOVE
+	if queued and busy:
+		if _queue.size() < MAX_QUEUED_ORDERS:
+			var entry := QueuedOrder.new()
+			entry.order = order
+			entry.point = point
+			entry.target = target
+			_queue.append(entry)
+			queue_changed.emit()
+		return
+	if not _queue.is_empty():
+		_queue.clear()
+		queue_changed.emit()
+	_start_order(order, point, target)
+
+
+func _start_order(order: Order, point: Vector3, target: Unit) -> void:
 	_cancel_attack()
+	_order_target = target
+	_last_repath_point = Vector3.INF
+	match order:
+		Order.MOVE:
+			_mover.set_target(point)
+		Order.ATTACK_MOVE:
+			_attack_move_point = point
+			_attack_move_scan_left = 0.0
+			_mover.set_target(point)
+			_attack_move_resume = false
+	_set_order(order)
+
+
+## The current order is done: take the next one from the queue, or stop.
+func _finish_order() -> void:
+	while not _queue.is_empty():
+		var entry: QueuedOrder = _queue.pop_front()
+		queue_changed.emit()
+		if entry.order == Order.ATTACK and not _is_valid_target(entry.target):
+			continue  # that target is gone already
+		_start_order(entry.order, entry.point, entry.target if entry.order == Order.ATTACK else null)
+		return
 	_order_target = null
-	_set_order(Order.HOLD)
+	_set_order(Order.STOP)
 
 
 # --- Health -----------------------------------------------------------------
@@ -307,7 +387,8 @@ func is_ranged() -> bool:
 
 ## The spot this melee unit is heading to next to its target (others avoid taking it).
 func get_claimed_slot() -> Variant:
-	if _mover.has_slot and current_order == Order.ATTACK:
+	if _mover.has_slot and _order_target != null \
+			and (current_order == Order.ATTACK or current_order == Order.ATTACK_MOVE):
 		return _mover.slot_point
 	return null
 
@@ -348,13 +429,15 @@ func _process_order(delta: float) -> void:
 		_update_attack_phase(delta)
 		if attack_phase != AttackPhase.NONE:
 			return  # busy swinging: stand still
-	if current_order != Order.ATTACK:
+	if current_order != Order.ATTACK and current_order != Order.ATTACK_MOVE:
 		is_waiting = false
 	match current_order:
 		Order.MOVE:
 			_process_move(delta)
 		Order.ATTACK:
 			_process_attack_order(delta)
+		Order.ATTACK_MOVE:
+			_process_attack_move(delta)
 		Order.STOP, Order.HOLD:
 			_process_idle(delta)
 
@@ -363,16 +446,55 @@ func _process_move(delta: float) -> void:
 	var blocked_near_point: bool = _mover.blocked_time > BLOCKED_TIME \
 		and UnitMover.flat_distance(global_position, _mover.get_target()) < BLOCKED_FINISH_DISTANCE
 	if _mover.is_finished() or blocked_near_point:
-		_set_order(Order.STOP)
 		move_finished.emit()
+		_finish_order()
 		return
 	_mover.walk(delta)
 
 
 func _process_attack_order(delta: float) -> void:
 	if not _is_valid_target(_order_target):
-		order_stop()
+		_finish_order()
 		return
+	_chase_and_attack(delta)
+
+
+## Attack-move: walk to the point; fight any enemy that comes within acquire range,
+## then go on walking.
+func _process_attack_move(delta: float) -> void:
+	# Drop a target that died, hid or ran away, and walk on.
+	if _order_target != null and (not _is_valid_target(_order_target) \
+			or edge_distance_to(_order_target) > data.acquire_range + ATTACK_MOVE_GIVE_UP_EXTRA):
+		_order_target = null
+		_attack_move_resume = true
+	if _order_target == null:
+		_attack_move_scan_left -= delta
+		if _attack_move_scan_left <= 0.0:
+			_attack_move_scan_left = ATTACK_MOVE_SCAN_TIME
+			var enemy: Unit = find_nearest_hostile(data.acquire_range)
+			if enemy != null:
+				_order_target = enemy
+				_last_repath_point = Vector3.INF
+				_mover.reset()
+	if _order_target != null:
+		_chase_and_attack(delta)
+		return
+	is_waiting = false
+	if _attack_move_resume:
+		_attack_move_resume = false
+		_mover.reset()
+		_mover.set_target(_attack_move_point)
+	var blocked_near_point: bool = _mover.blocked_time > BLOCKED_TIME \
+		and UnitMover.flat_distance(global_position, _attack_move_point) < BLOCKED_FINISH_DISTANCE
+	if _mover.is_finished() or blocked_near_point:
+		move_finished.emit()
+		_finish_order()
+		return
+	_mover.walk(delta)
+
+
+## Walks up to `_order_target` (melee units to a free spot next to it) and hits it.
+func _chase_and_attack(delta: float) -> void:
 	is_waiting = false
 	if edge_distance_to(_order_target) <= data.attack_range:
 		_mover.has_slot = false
@@ -500,6 +622,9 @@ func turn_towards(direction: Vector3, delta: float) -> float:
 func _die() -> void:
 	_cancel_attack()
 	_order_target = null
+	if not _queue.is_empty():
+		_queue.clear()
+		queue_changed.emit()
 	_set_order(Order.STOP)
 	is_dead = true
 	velocity = Vector3.ZERO

@@ -24,6 +24,8 @@ func _process(_delta: float) -> void:
 
 func _refresh() -> void:
 	var text_value: String = Unit.Order.keys()[_unit.current_order]
+	if _unit.get_queued_order_count() > 0:
+		text_value += " +%d" % _unit.get_queued_order_count()
 	if _unit.is_waiting:
 		text_value += " · WAIT"
 	if _unit.attack_phase != Unit.AttackPhase.NONE:

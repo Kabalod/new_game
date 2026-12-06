@@ -2,9 +2,9 @@ class_name GameHud
 extends CanvasLayer
 ## The game's interface (WC3 style).
 ## Top bar: wave, countdown and "next wave" button, lives, gold, hero respawn timer.
-## Bottom panel shows the selection:
+## Bottom panel shows the selection (hidden when nothing is selected):
 ##   hero  → level, experience, health, mana, attributes, abilities, inventory;
-##   enemy → name and health;
+##   enemy → name, reward, health, damage, armor, attack speed, range, move speed, attack type;
 ##   shop  → its goods (buy when the hero is near).
 ## Game over screen when lives run out.
 
@@ -25,6 +25,7 @@ var _shop_buttons: Array[Button] = []
 var _shown_shop: Shop = null
 var _toast_tween: Tween = null
 
+@onready var _bottom_panel: Control = $BottomPanel
 @onready var _content: Control = %Content
 @onready var _empty_label: Label = %EmptyLabel
 @onready var _name_label: Label = %NameLabel
@@ -95,11 +96,14 @@ func _on_selection_changed(selected: Node3D) -> void:
 	_selected = selected
 	var unit: Unit = selected as Unit
 	var shop: Shop = selected as Shop
+	_bottom_panel.visible = selected != null
 	_content.visible = selected != null
 	_empty_label.visible = selected == null
 	var is_hero: bool = unit != null and unit == _hero
-	for node: Control in [_level_label, _xp_bar, _xp_label, _mana_bar, _stats_grid, _skills_box, _inventory_box]:
+	for node: Control in [_xp_bar, _xp_label, _mana_bar, _skills_box, _inventory_box]:
 		node.visible = is_hero
+	_level_label.visible = unit != null
+	_stats_grid.visible = unit != null
 	_bars_box.visible = unit != null
 	_shop_box.visible = shop != null
 	if shop != null and shop != _shown_shop:
@@ -125,6 +129,8 @@ func _process(_delta: float) -> void:
 	_health_text.text = "%d / %d" % [ceili(unit.health), roundi(max_health)]
 	if unit == _hero:
 		_refresh_hero()
+	else:
+		_refresh_other_unit(unit)
 
 
 # --- Top bar ------------------------------------------------------------------
@@ -178,6 +184,20 @@ func _refresh_hero() -> void:
 	for button: SkillButton in _skill_buttons:
 		button.refresh(_hero)
 	_refresh_inventory()
+
+
+## Enemy (or any non-hero unit): reward and combat numbers in the same places as the hero's.
+func _refresh_other_unit(unit: Unit) -> void:
+	_level_label.text = "Награда: %d золота, %d опыта" % [unit.data.gold_reward, roundi(unit.data.xp_reward)]
+	_strength_label.text = "Дальность: %.1f м" % unit.data.attack_range
+	_agility_label.text = "Скорость: %.1f" % unit.get_move_speed()
+	var attack_type: String = "ближняя"
+	if unit.is_ranged():
+		attack_type = "магия (сквозь броню)" if unit.data.attack_is_magic else "дальняя"
+	_intelligence_label.text = "Атака: " + attack_type
+	_damage_label.text = "Урон: %d" % roundi(unit.get_attack_damage())
+	_armor_label.text = "Броня: %.1f" % unit.get_armor()
+	_attack_speed_label.text = "Атака: раз в %.2f с" % (unit.data.attack_cooldown / unit.get_attack_speed())
 
 
 func _refresh_inventory() -> void:

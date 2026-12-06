@@ -1,10 +1,12 @@
 class_name PlayerController
 extends Node
-## Turns player input into selection and orders (WC3-style controls):
-## LMB selects a unit or a shop, F1 selects the hero.
+## Turns player input into selection and orders (WC3-style controls).
+## Selection: LMB on a unit or a shop selects it, LMB on empty ground selects nothing,
+## dragging with LMB selects the hero if the frame covers it, F1 selects the hero.
 ## Orders go to the hero only while the hero is selected:
 ## RMB on the ground walks, RMB on an enemy attacks, S stops, H holds, Q/W/E/R cast,
-## 1–6 use items.
+## 1–6 use items. A, then LMB: attack-move (on an enemy: attack). RMB or Esc cancels A.
+## Holding Shift puts the order in the queue instead of replacing the current one.
 ## Enemies under the mouse are highlighted and the cursor changes.
 
 ## Emitted when the selection changes: a Unit, a Shop or null.
@@ -17,6 +19,10 @@ const RAY_LENGTH: float = 1000.0
 const ATTACK_CURSOR: Input.CursorShape = Input.CURSOR_CROSS
 const ABILITY_ACTIONS: Array[StringName] = [&"ability_1", &"ability_2", &"ability_3", &"ability_4"]
 const ITEM_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"item_4", &"item_5", &"item_6"]
+## The mouse must move this many pixels with LMB held to start an area selection.
+const DRAG_THRESHOLD: float = 6.0
+## Height on the hero's body that must be inside the selection frame, meters.
+const BOX_AIM_HEIGHT: float = 1.0
 
 @export var camera: Camera3D
 @export var hero: Hero
@@ -33,9 +39,18 @@ var selected: Node3D = null
 
 var _hovered: Unit = null
 var _selection_ring: SelectionRing = null
+## A was pressed: the next LMB gives an attack-move order.
+var _targeting: bool = false
+## LMB went down on the world (not on the interface) and is still held.
+var _pressing: bool = false
+var _dragging: bool = false
+var _press_position: Vector2 = Vector2.ZERO
+var _box: SelectionBox
 
 
 func _ready() -> void:
+	_box = SelectionBox.new()
+	add_child(_box)
 	# Start with the hero selected (after the HUD has connected to our signal).
 	select.call_deferred(hero)
 
@@ -48,11 +63,34 @@ func _process(_delta: float) -> void:
 	_update_hover(get_viewport().get_mouse_position())
 
 
+## Runs before the interface: finishes an area selection even when LMB is released over
+## a panel, and lets Esc cancel A before Esc opens the menu.
+func _input(event: InputEvent) -> void:
+	if _targeting and event.is_action_pressed("cancel"):
+		_set_targeting(false)
+		get_viewport().set_input_as_handled()
+		return
+	if not _pressing:
+		return
+	if event is InputEventMouseMotion:
+		var position: Vector2 = (event as InputEventMouseMotion).position
+		if not _dragging and position.distance_to(_press_position) > DRAG_THRESHOLD:
+			_dragging = true
+		if _dragging:
+			_box.show_box(_drag_rect(position))
+	elif event.is_action_released("select"):
+		_finish_selection(_event_position(event))
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("select"):
-		var target: Node3D = _selectable_at(_event_position(event))
-		if target != null:
-			select(target)
+		if _targeting:
+			_issue_attack_move(_event_position(event), _is_queued(event))
+			_set_targeting(false)
+		else:
+			_pressing = true
+			_dragging = false
+			_press_position = _event_position(event)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("select_hero"):
@@ -62,12 +100,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _hero_selected_and_alive():
 		return
 	if event.is_action_pressed("command"):
-		_issue_command(_event_position(event))
+		if _targeting:
+			_set_targeting(false)  # RMB cancels A, like in WC3
+		else:
+			_issue_command(_event_position(event), _is_queued(event))
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("attack_move"):
+		_set_targeting(true)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("stop"):
+		_set_targeting(false)
 		hero.order_stop()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("hold"):
+		_set_targeting(false)
 		hero.order_hold()
 		get_viewport().set_input_as_handled()
 	else:
@@ -92,6 +138,7 @@ func select(target: Node3D) -> void:
 		target = null
 	if target == selected:
 		return
+	_set_targeting(false)
 	var old_unit: Unit = selected as Unit
 	if old_unit != null and is_instance_valid(old_unit) and old_unit.died.is_connected(_on_selected_died):
 		old_unit.died.disconnect(_on_selected_died)
@@ -142,6 +189,42 @@ func learn_ability(index: int) -> void:
 		hero.learn_ability(index)
 
 
+## True while A waits for a click (the HUD can show a hint).
+func is_targeting() -> bool:
+	return _targeting
+
+
+func _set_targeting(value: bool) -> void:
+	_targeting = value
+	_update_cursor()
+
+
+## LMB released: a click selects what is under the mouse (empty ground = nothing),
+## a drag selects the hero if the frame covers it.
+func _finish_selection(screen_position: Vector2) -> void:
+	_pressing = false
+	_box.hide_box()
+	if not _dragging:
+		select(_selectable_at(screen_position))
+		return
+	_dragging = false
+	var rect: Rect2 = _drag_rect(screen_position)
+	var hero_in_box: bool = false
+	if hero != null and is_instance_valid(hero) and not hero.is_dead:
+		var aim: Vector3 = hero.global_position + Vector3(0.0, BOX_AIM_HEIGHT, 0.0)
+		hero_in_box = not camera.is_position_behind(aim) and rect.has_point(camera.unproject_position(aim))
+	select(hero if hero_in_box else null)
+
+
+func _drag_rect(screen_position: Vector2) -> Rect2:
+	return Rect2(_press_position, Vector2.ZERO).expand(screen_position)
+
+
+## Shift held: the order goes to the queue.
+func _is_queued(event: InputEvent) -> bool:
+	return event is InputEventWithModifiers and (event as InputEventWithModifiers).shift_pressed
+
+
 func _hero_selected_and_alive() -> bool:
 	return hero != null and is_instance_valid(hero) and selected == hero and not hero.is_dead
 
@@ -158,16 +241,32 @@ func _event_position(event: InputEvent) -> Vector2:
 	return get_viewport().get_mouse_position()
 
 
-func _issue_command(screen_position: Vector2) -> void:
+func _issue_command(screen_position: Vector2, queued: bool) -> void:
 	var enemy: Unit = _enemy_at(screen_position)
 	if enemy != null:
-		hero.order_attack(enemy)
+		hero.order_attack(enemy, queued)
 		return
 	var hit: Dictionary = _raycast(screen_position, GROUND_LAYER_MASK)
 	if hit.is_empty():
 		return
 	var point: Vector3 = hit["position"]
-	hero.order_move(point)
+	hero.order_move(point, queued)
+	_spawn_click_marker(point)
+
+
+## A + LMB: on an enemy attacks it, on the ground walks there fighting everyone on the way.
+func _issue_attack_move(screen_position: Vector2, queued: bool) -> void:
+	if not _hero_selected_and_alive():
+		return
+	var enemy: Unit = _enemy_at(screen_position)
+	if enemy != null:
+		hero.order_attack(enemy, queued)
+		return
+	var hit: Dictionary = _raycast(screen_position, GROUND_LAYER_MASK)
+	if hit.is_empty():
+		return
+	var point: Vector3 = hit["position"]
+	hero.order_attack_move(point, queued)
 	_spawn_click_marker(point)
 
 
@@ -213,7 +312,12 @@ func _update_hover(screen_position: Vector2) -> void:
 	_hovered = enemy
 	if _hovered != null:
 		_hovered.set_highlighted(true)
-	Input.set_default_cursor_shape(ATTACK_CURSOR if _hovered != null else Input.CURSOR_ARROW)
+	_update_cursor()
+
+
+func _update_cursor() -> void:
+	var attack_cursor: bool = _targeting or (_hovered != null and is_instance_valid(_hovered))
+	Input.set_default_cursor_shape(ATTACK_CURSOR if attack_cursor else Input.CURSOR_ARROW)
 
 
 func _raycast(screen_position: Vector2, mask: int) -> Dictionary:
