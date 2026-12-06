@@ -7,6 +7,10 @@ extends Control
 
 const REPO: String = "Kabalod/new_game"
 const RELEASES_URL: String = "https://api.github.com/repos/%s/releases?per_page=30"
+## Backup when the GitHub API refuses (it allows only 60 requests an hour per address)
+## or can't be reached: this page redirects to the newest release ".../releases/tag/build-N".
+const LATEST_PAGE_URL: String = "https://github.com/%s/releases/latest"
+const DOWNLOAD_URL: String = "https://github.com/%s/releases/download/%s/%s"
 const TAG_PREFIX: String = "build-"
 const STATE_PATH: String = "user://installed.json"
 const GAME_DIR: String = "user://game"
@@ -35,6 +39,10 @@ var _pending_tag: String = ""
 var _busy: bool = false
 var _tray_supported: bool = false
 var _instance_server: TCPServer = TCPServer.new()
+## Asks the backup page; doesn't follow the redirect, we only need where it points.
+var _latest_request: HTTPRequest = HTTPRequest.new()
+## Why the API check failed (shown if the backup fails too).
+var _api_problem: String = ""
 
 
 func _ready() -> void:
@@ -43,6 +51,10 @@ func _ready() -> void:
 	_setup_tray()
 	_check_timer.timeout.connect(check_for_updates)
 	_api_request.request_completed.connect(_on_releases_received)
+	_latest_request.max_redirects = 0
+	_latest_request.timeout = 20.0
+	add_child(_latest_request)
+	_latest_request.request_completed.connect(_on_latest_page_received)
 	_download_request.request_completed.connect(_on_download_completed)
 	_play_button.pressed.connect(_on_play_pressed)
 	_check_button.pressed.connect(check_for_updates)
@@ -79,11 +91,11 @@ func check_for_updates() -> void:
 
 func _on_releases_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		_fail("Нет связи с GitHub (результат %d, код %d)." % [result, code])
+		_check_latest_page("результат %d, код %d" % [result, code])
 		return
 	var releases: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if not releases is Array:
-		_fail("GitHub вернул непонятный ответ.")
+		_check_latest_page("непонятный ответ")
 		return
 
 	var best: Dictionary = {}
@@ -103,17 +115,45 @@ func _on_releases_received(result: int, code: int, _headers: PackedStringArray, 
 		_fail("На GitHub пока нет ни одной сборки игры.")
 		return
 
-	_latest_tag = best["tag_name"]
 	_notes_label.text = "Что нового: " + String(best.get("body", "")).strip_edges().get_slice("\n", 0)
-	if _latest_tag == _installed_tag and _is_installed(_installed_tag):
-		_set_busy(false)
-		_set_status("Установлена последняя версия. Можно играть!")
-		return
-
 	var url: String = ""
 	for asset: Variant in best.get("assets", []):
 		if asset is Dictionary and (asset as Dictionary).get("name", "") == _asset_name():
 			url = (asset as Dictionary).get("browser_download_url", "")
+	_use_latest(best["tag_name"], url)
+
+
+## Backup check: the "latest release" page redirects to the newest build's page.
+func _check_latest_page(api_problem: String) -> void:
+	_api_problem = api_problem
+	_set_status("Проверяю обновления (запасной способ)…")
+	var err: Error = _latest_request.request(LATEST_PAGE_URL % REPO, HEADERS)
+	if err != OK:
+		_fail("Нет связи с GitHub (%s; запасной способ: ошибка %d)." % [_api_problem, err])
+
+
+func _on_latest_page_received(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray) -> void:
+	var tag: String = ""
+	# With redirects off, Godot reports the redirect itself as "redirect limit reached".
+	var answered: bool = result == HTTPRequest.RESULT_SUCCESS or result == HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED
+	if answered and code >= 300 and code < 400:
+		for header: String in headers:
+			if header.to_lower().begins_with("location:"):
+				tag = header.substr(header.find(":") + 1).strip_edges().get_file()
+	if not tag.begins_with(TAG_PREFIX):
+		_fail("Нет связи с GitHub (%s; запасной способ: результат %d, код %d)." % [_api_problem, result, code])
+		return
+	_notes_label.text = ""
+	_use_latest(tag, DOWNLOAD_URL % [REPO, tag, _asset_name()])
+
+
+## Downloads `tag` from `url` unless it is already installed.
+func _use_latest(tag: String, url: String) -> void:
+	_latest_tag = tag
+	if _latest_tag == _installed_tag and _is_installed(_installed_tag):
+		_set_busy(false)
+		_set_status("Установлена последняя версия. Можно играть!")
+		return
 	if url.is_empty():
 		_fail("В сборке %s нет файла %s." % [_latest_tag, _asset_name()])
 		return
