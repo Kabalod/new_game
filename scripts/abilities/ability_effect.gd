@@ -9,6 +9,11 @@ func apply(_caster: Unit, _level: int) -> void:
 	pass
 
 
+## Why the effect can't be used by `caster` right now ("" = it can), e.g. no enemy in range.
+func get_cast_problem(_caster: Unit) -> String:
+	return ""
+
+
 ## Short text about what this level does, for the tooltip.
 func describe(_level: int) -> String:
 	return ""

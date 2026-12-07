@@ -9,8 +9,10 @@ extends Node
 ##   A click on an inventory slot takes the builder's item: LMB on the own castle sells it,
 ##     LMB on the ground sends the builder to drop it there in a chest; RMB or Esc puts it back.
 ##   LMB on a chest sends the builder to pick it up.
-##   The hero (F1 or LMB selects it): RMB on the ground walks, RMB on an enemy attacks,
-##     Q W E R cast its abilities, S stops.
+##   Heroes: LMB selects one, a frame dragged with LMB selects several (a squad), Shift+LMB adds or
+##     removes one; F1 F2 F3 select a hero and point the camera at it. RMB on the ground walks,
+##     RMB on an enemy attacks (the whole squad); Q W E R cast the abilities of the active hero
+##     (the one whose abilities the HUD shows), S stops the squad.
 
 ## Emitted when the selected building or trooper changes (null = nothing selected).
 signal selection_changed(selected: Unit)
@@ -18,6 +20,12 @@ signal selection_changed(selected: Unit)
 signal group_changed(group: Array[LaneBuilding])
 ## A short text for the player ("Не хватает золота").
 signal message(text: String)
+## The selected heroes and the active one (its abilities are shown and cast) changed.
+signal squad_changed(squad: Array[Hero], active: Hero)
+## The camera should look at this point.
+signal focus_requested(point: Vector3)
+## The selection frame being dragged (a zero size = none), in screen pixels.
+signal box_changed(rect: Rect2)
 ## The inventory slot being moved changed (−1 = none).
 signal held_item_changed(slot: int)
 
@@ -48,6 +56,16 @@ var _placing: BuildingData = null
 var _aiming_nuke: bool = false
 ## Inventory slot of the item being moved (−1 = none).
 var held_slot: int = -1
+## Selected heroes of the player; `selected` is the active one among them.
+var squad: Array[Hero] = []
+
+## The mouse moves this far with LMB held to start a selection frame, pixels.
+const DRAG_START: float = 8.0
+const HERO_SELECT_ACTIONS: Array[StringName] = [&"select_hero", &"select_hero_2", &"select_hero_3"]
+
+var _press_position: Vector2 = Vector2.ZERO
+var _pressing: bool = false
+var _dragging: bool = false
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
 ## Attack range of the tower being placed (child of the ghost).
@@ -209,6 +227,60 @@ func upgrade_selected() -> void:
 
 
 func select(unit: Unit) -> void:
+	var hero: Hero = unit as Hero
+	if hero != null and side != null and side.heroes.has(hero):
+		var one: Array[Hero] = [hero]
+		set_squad(one, hero)
+		return
+	_set_squad_highlight(false)
+	squad.clear()
+	_select_one(unit)
+	squad_changed.emit(squad, null)
+
+
+## Selects several heroes at once; `active` (one of them) shows its abilities.
+func set_squad(heroes: Array[Hero], active: Hero) -> void:
+	_set_squad_highlight(false)
+	squad.assign(heroes.filter(func(h: Hero) -> bool: return is_instance_valid(h) and not h.is_dead))
+	if squad.is_empty():
+		_select_one(null)
+		squad_changed.emit(squad, null)
+		return
+	if not squad.has(active):
+		active = squad[0]
+	_select_one(active)
+	_set_squad_highlight(true)
+	squad_changed.emit(squad, active)
+
+
+## Another hero of the squad becomes the active one.
+func set_active_hero(hero: Hero) -> void:
+	if not squad.has(hero) or hero == selected:
+		return
+	_select_one(hero)
+	_set_squad_highlight(true)
+	squad_changed.emit(squad, hero)
+
+
+## F1 F2 F3 and the portraits: selects hero `index` and points the camera at it.
+func focus_hero(index: int) -> void:
+	if side == null or index < 0 or index >= side.heroes.size():
+		return
+	if not side.has_hero(index):
+		message.emit("%s не в бою — купите его в замке" % side.rules.heroes[index].display_name)
+		return
+	var hero: Hero = side.heroes[index]
+	select(hero)
+	focus_requested.emit(hero.global_position)
+
+
+func _set_squad_highlight(value: bool) -> void:
+	for hero: Hero in squad:
+		if is_instance_valid(hero) and hero != selected:
+			hero.set_highlighted(value)
+
+
+func _select_one(unit: Unit) -> void:
 	_clear_group()
 	if unit == selected:
 		return
@@ -227,8 +299,13 @@ func select(unit: Unit) -> void:
 	selection_changed.emit(selected)
 
 
+## The active one died: the next hero of the squad takes its place.
 func _on_selected_died() -> void:
-	select(null)
+	var rest: Array[Hero] = _live_squad()
+	if rest.is_empty():
+		select(null)
+	else:
+		set_squad(rest, rest[0])
 
 
 func _input(event: InputEvent) -> void:
@@ -262,21 +339,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_nuke_targeting()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("select_hero"):
-		if side.has_hero():
-			select(side.hero)
-		else:
-			message.emit("Героя нет — его можно купить в замке")
-		get_viewport().set_input_as_handled()
-		return
+	for i: int in HERO_SELECT_ACTIONS.size():
+		if event.is_action_pressed(HERO_SELECT_ACTIONS[i]):
+			focus_hero(i)
+			get_viewport().set_input_as_handled()
+			return
 	if _hero_selected() and _hero_key(event):
 		get_viewport().set_input_as_handled()
 		return
 	var order_click: InputEventMouseButton = event as InputEventMouseButton
 	if order_click != null and order_click.pressed and order_click.button_index == MOUSE_BUTTON_RIGHT \
 			and _hero_selected():
-		_order_hero(order_click.position)
+		_order_squad(order_click.position)
 		get_viewport().set_input_as_handled()
+		return
+	if _handle_frame(event):
 		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
@@ -289,60 +366,142 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _placing != null:
 		_try_place(click.position, click.shift_pressed)
 	elif click.double_click:
+		_pressing = false
 		select_all_like(_unit_at(click.position))
 	else:
-		var unit: Unit = _unit_at(click.position)
-		var point: Variant = _ground_point(click.position)
-		var chest: ItemChest = null if unit != null or point == null else ItemChest.find_near(get_tree(), point)
-		if chest != null:
-			var problem: String = side.pick_up(chest)
-			message.emit("Строитель идёт за предметом: %s" % chest.item.display_name if problem.is_empty() else problem)
+		# Selection waits for the release: the press may start a frame.
+		_pressing = true
+		_dragging = false
+		_press_position = click.position
+
+
+## LMB held and moved: a frame; released: selects what was clicked or framed. True if handled.
+func _handle_frame(event: InputEvent) -> bool:
+	if not _pressing:
+		return false
+	var motion: InputEventMouseMotion = event as InputEventMouseMotion
+	if motion != null:
+		if not _dragging and motion.position.distance_to(_press_position) >= DRAG_START:
+			_dragging = true
+		if _dragging:
+			box_changed.emit(Rect2(_press_position, motion.position - _press_position).abs())
+		return false
+	var release: InputEventMouseButton = event as InputEventMouseButton
+	if release == null or release.pressed or release.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	_pressing = false
+	get_viewport().set_input_as_handled()
+	if _dragging:
+		_dragging = false
+		box_changed.emit(Rect2())
+		_select_in_frame(Rect2(_press_position, release.position - _press_position).abs())
+	else:
+		_click_select(release.position, release.shift_pressed)
+	return true
+
+
+## Heroes of the player inside the frame become the squad.
+func _select_in_frame(frame: Rect2) -> void:
+	var found: Array[Hero] = []
+	for hero: Hero in side.get_alive_heroes():
+		var aim: Vector3 = hero.global_position + Vector3(0.0, 1.0, 0.0)
+		if not camera.is_position_behind(aim) and frame.has_point(camera.unproject_position(aim)):
+			found.append(hero)
+	if found.is_empty():
+		select(null)
+	else:
+		set_squad(found, found[0])
+
+
+func _click_select(at: Vector2, shift: bool) -> void:
+	var unit: Unit = _unit_at(at)
+	var hero: Hero = unit as Hero
+	if shift and hero != null and side.heroes.has(hero) and not squad.is_empty():
+		var heroes: Array[Hero] = squad.duplicate()
+		if heroes.has(hero):
+			heroes.erase(hero)
 		else:
-			select(unit)
+			heroes.append(hero)
+		set_squad(heroes, selected as Hero if heroes.has(selected) else hero)
+		return
+	var point: Variant = _ground_point(at)
+	var chest: ItemChest = null if unit != null or point == null else ItemChest.find_near(get_tree(), point)
+	if chest != null:
+		var problem: String = side.pick_up(chest)
+		message.emit("Строитель идёт за предметом: %s" % chest.item.display_name if problem.is_empty() else problem)
+	else:
+		select(unit)
 
 
 func _hero_selected() -> bool:
-	return side != null and side.has_hero() and selected == side.hero
+	return side != null and selected is Hero and side.heroes.has(selected) and not selected.is_dead
 
 
-## Q W E R and S for the selected hero. Returns true if the key was one of them.
+## Q W E R for the active hero, S for the squad. Returns true if the key was one of them.
 func _hero_key(event: InputEvent) -> bool:
-	var hero: Hero = side.hero
+	var hero: Hero = selected as Hero
 	for i: int in mini(HERO_ABILITY_ACTIONS.size(), hero.get_ability_count()):
 		if event.is_action_pressed(HERO_ABILITY_ACTIONS[i]):
 			cast_hero_ability(i)
 			return true
 	if event.is_action_pressed("stop"):
-		hero.order_stop()
+		for member: Hero in _live_squad():
+			_take_control(member)
+			member.order_stop()
 		return true
 	return false
 
 
+func _live_squad() -> Array[Hero]:
+	var result: Array[Hero] = []
+	result.assign(squad.filter(func(h: Hero) -> bool: return is_instance_valid(h) and not h.is_dead))
+	return result
+
+
+## An order from the player: the hero's automatic control lets go.
+func _take_control(hero: Hero) -> void:
+	var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
+	if brain != null:
+		brain.take_manual_control()
+
+
 func cast_hero_ability(index: int) -> void:
-	if not side.has_hero():
+	if not _hero_selected():
 		return
-	var problem: String = side.hero.get_cast_problem(index)
+	var hero: Hero = selected as Hero
+	var problem: String = hero.get_cast_problem(index)
 	if not problem.is_empty():
 		message.emit(problem)
 		return
-	side.hero.cast_ability(index)
+	_take_control(hero)
+	hero.cast_ability(index)
 
 
 func learn_hero_ability(index: int) -> void:
-	if side.has_hero() and not side.hero.learn_ability(index):
+	if _hero_selected() and not (selected as Hero).learn_ability(index):
 		message.emit("Нельзя изучить: нет очков навыков или нужен уровень героя выше")
 
 
-## RMB with the hero selected: attack the enemy under the mouse, or walk there.
-func _order_hero(screen_position: Vector2) -> void:
-	var hero: Hero = side.hero
-	var unit: Unit = _unit_at(screen_position)
-	if unit != null and hero.is_hostile_to(unit) and hero.can_target(unit) and not unit.is_invisible():
-		hero.order_attack(unit)
+## Switches the automatic control of the active hero.
+func toggle_hero_auto() -> void:
+	if not _hero_selected():
 		return
+	var brain: LaneHeroBrain = selected.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
+	if brain != null:
+		brain.set_auto_enabled(not brain.auto_enabled)
+		message.emit("Автоуправление %s: %s" % [selected.data.display_name, "вкл" if brain.auto_enabled else "выкл"])
+
+
+## RMB with heroes selected: the squad attacks the enemy under the mouse, or walks there.
+func _order_squad(screen_position: Vector2) -> void:
+	var unit: Unit = _unit_at(screen_position)
 	var point: Variant = _ground_point(screen_position)
-	if point != null:
-		hero.order_move(point)
+	for hero: Hero in _live_squad():
+		_take_control(hero)
+		if unit != null and hero.is_hostile_to(unit) and hero.can_target(unit) and not unit.is_invisible():
+			hero.order_attack(unit)
+		elif point != null:
+			hero.order_move(point)
 
 
 ## Double-click on an own building: selects every building of the same kind.

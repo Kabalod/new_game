@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/blast_effect.gd" id="1_blast"]
+[ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_ring"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="3_adata"]
+
+[sub_resource type="Resource" id="Resource_effect"]
+script = ExtResource("1_blast")
+damage = PackedFloat32Array(40, 70, 100, 130)
+radius = 3.0
+cast_range = 9.0
+slow = 0.4
+slow_time = 3.0
+blast_scene = ExtResource("2_ring")
+
+[resource]
+script = ExtResource("3_adata")
+display_name = "Ледяная хватка"
+short_name = "Лёд"
+description = "Лёд вокруг ближайшего врага (до 9 м): урон и замедление на 40% на 3 с."
+required_hero_levels = PackedInt32Array(1, 3, 5, 7)
+mana_cost = PackedFloat32Array(60, 70, 80, 90)
+cooldown = PackedFloat32Array(10)
+effect = SubResource("Resource_effect")

@@ -17,6 +17,12 @@ extends AbilityEffect
 @export var blast_scene: PackedScene
 
 
+func get_cast_problem(caster: Unit) -> String:
+	if caster.find_nearest_hostile(cast_range) == null:
+		return "Нет врага ближе %d м" % roundi(cast_range)
+	return ""
+
+
 func apply(caster: Unit, level: int) -> void:
 	var target: Unit = caster.find_nearest_hostile(cast_range)
 	if target == null:

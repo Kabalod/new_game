@@ -95,11 +95,17 @@ func _ready() -> void:
 	controller.held_item_changed.connect(hud.show_held_item)
 	controller.selection_changed.connect(func(unit: Unit) -> void:
 		camera_rig.set_wasd_enabled(not unit is Hero))
-	hud.buy_hero_pressed.connect(func() -> void:
-		var problem: String = player.buy_hero()
+	controller.squad_changed.connect(hud.show_squad)
+	controller.box_changed.connect(hud.show_frame)
+	controller.focus_requested.connect(camera_rig.focus_on)
+	hud.hero_card_pressed.connect(controller.focus_hero)
+	hud.squad_member_pressed.connect(controller.set_active_hero)
+	hud.hero_auto_pressed.connect(controller.toggle_hero_auto)
+	hud.buy_hero_pressed.connect(func(index: int) -> void:
+		var problem: String = player.buy_hero(index)
 		_report(problem)
 		if problem.is_empty():
-			controller.select(player.hero))
+			controller.select(player.heroes[index]))
 	hud.hero_ability_pressed.connect(controller.cast_hero_ability)
 	hud.hero_learn_pressed.connect(controller.learn_hero_ability)
 	hud.item_slot_pressed.connect(controller.hold_item)

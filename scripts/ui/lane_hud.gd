@@ -19,9 +19,13 @@ signal nuke_pressed
 signal item_slot_pressed(slot: int)
 signal buy_item_pressed(item: LaneItemData)
 ## The hero: bought at the castle; ability cast / learned by its button.
-signal buy_hero_pressed
+signal buy_hero_pressed(index: int)
 signal hero_ability_pressed(index: int)
 signal hero_learn_pressed(index: int)
+signal hero_auto_pressed
+## A hero card (top left) / a portrait in the squad window was clicked.
+signal hero_card_pressed(index: int)
+signal squad_member_pressed(hero: Hero)
 ## Forge improvement chosen (class of troops and stat, see LaneForge).
 signal research_pressed(troop_class: StringName, stat: StringName)
 ## Bank: action is &"income", &"sell" or &"buy"; kind is the resource for trade.
@@ -70,6 +74,8 @@ var _slot_buttons: Array[Button] = []
 var _held_slot: int = -1
 
 const SLOT_SIZE: Vector2 = Vector2(62, 34)
+var _hero_panels: LaneHeroPanels
+var _auto_button: Button
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -83,6 +89,11 @@ func _ready() -> void:
 	add_child(_icons)
 	_build_top_bar()
 	_build_bottom()
+	_hero_panels = LaneHeroPanels.new()
+	_hero_panels.name = "HeroPanels"
+	add_child(_hero_panels)
+	_hero_panels.hero_card_pressed.connect(func(index: int) -> void: hero_card_pressed.emit(index))
+	_hero_panels.squad_member_pressed.connect(func(hero: Hero) -> void: squad_member_pressed.emit(hero))
 	_build_choice_overlay()
 	_build_end_overlay()
 	_bottom.visible = false
@@ -138,10 +149,21 @@ func set_player_side(side: LaneSide) -> void:
 		button.pressed.connect(func() -> void: item_slot_pressed.emit(slot))
 		_slot_row.add_child(button)
 		_slot_buttons.append(button)
+	_hero_panels.setup(side, _icons, _bottom)
 	if not side.items_changed.is_connected(_refresh_slots):
 		side.items_changed.connect(_refresh_slots)
 	_refresh_slots()
 	_refresh()
+
+
+## The selected heroes (LaneController.squad_changed): the squad window and the active hero.
+func show_squad(squad: Array[Hero], active: Hero) -> void:
+	_hero_panels.show_squad(squad, active)
+
+
+## The selection frame being dragged (zero size = none).
+func show_frame(rect: Rect2) -> void:
+	_hero_panels.show_frame(rect)
 
 
 ## The item being moved (highlighted slot), from LaneController.held_item_changed.
@@ -241,10 +263,11 @@ func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
 		_rebuild_service()
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар. F1: герой.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар. F1–F3: герои, рамка ЛКМ: отряд героев.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% LaneController.BUILD_ACTIONS.size()
 		_upgrade_button.visible = false
 		_sell_button.visible = false
+		_auto_button.visible = false
 		return
 	var building: LaneBuilding = _selected as LaneBuilding
 	if building != null:
@@ -276,8 +299,15 @@ func _refresh_info() -> void:
 		_info_label.text = _hero_info(hero) if hero != null else _trooper_info(_selected)
 		_upgrade_button.visible = false
 		_sell_button.visible = false
-		if hero != null and hero == _side.hero and _service_of != hero:
-			_rebuild_service()
+		var own_hero: bool = hero != null and _side.heroes.has(hero)
+		_auto_button.visible = own_hero
+		if own_hero:
+			var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
+			if brain != null:
+				_auto_button.text = "Автоуправление: %s" % ("вкл" + (" (ведёт сам)" if brain.active else "") \
+					if brain.auto_enabled else "выкл")
+			if _service_of != hero:
+				_rebuild_service()
 
 
 func _building_info(building: LaneBuilding) -> String:
@@ -343,7 +373,7 @@ func _hero_info(hero: Hero) -> String:
 		roundi(hero.get_attack_damage()), hero.get_armor()])
 	lines.append("Сила %d · ловкость %d · разум %d" % [hero.get_strength(), hero.get_agility(), hero.get_intelligence()])
 	if hero.team == _side.team:
-		lines.append("ПКМ: идти / атаковать. Q W E R: навыки, S: стоп. Погибший герой не возвращается сам — его покупают в замке снова, с тем же уровнем.")
+		lines.append("ПКМ: идти / атаковать (весь отряд). Q W E R: навыки, S: стоп. Рамка ЛКМ: выбрать несколько героев. Погибший герой не возвращается сам — его покупают в замке снова, с тем же уровнем.")
 	return "\n".join(lines)
 
 
@@ -537,6 +567,11 @@ func _build_bottom() -> void:
 	_sell_button = _make_button("Продать")
 	_sell_button.pressed.connect(func() -> void: sell_pressed.emit())
 	actions.add_child(_sell_button)
+	_auto_button = _make_button("Автоуправление")
+	_auto_button.tooltip_text = "Включено: герой, простоявший 10 с с полным здоровьем, сам идёт на врага, применяет все навыки и отходит домой при малом здоровье (если путь не перекрыт). Любой ваш приказ возвращает управление вам."
+	_auto_button.pressed.connect(func() -> void: hero_auto_pressed.emit())
+	_auto_button.visible = false
+	actions.add_child(_auto_button)
 	_service_grid = GridContainer.new()
 	_service_grid.add_theme_constant_override("h_separation", 4)
 	_service_grid.add_theme_constant_override("v_separation", 4)
@@ -547,7 +582,7 @@ func _build_bottom() -> void:
 
 ## Fills the forge or bank buttons for the selected building (or clears them).
 func _rebuild_service(force: bool = false) -> void:
-	var hero: Hero = _selected as Hero if _side != null and _selected == _side.hero else null
+	var hero: Hero = _selected as Hero if _side != null and _selected is Hero and _side.heroes.has(_selected) else null
 	var building: LaneBuilding = _selected as LaneBuilding
 	var target: Unit = hero if hero != null else building
 	if target == _service_of and target != null and not force:
@@ -615,18 +650,21 @@ func _build_forge_buttons() -> void:
 
 ## Castle: the item shop (items go to the builder).
 func _build_shop_buttons() -> void:
-	_service_grid.columns = 2
-	_add_service_button(
-		func() -> String:
-			if _side.has_hero():
-				return "Герой в бою\nуровень %d" % _side.hero.level
-			var level: int = 1 if _side.hero_saved.is_empty() else int(_side.hero_saved.level)
-			return "%s героя (ур. %d)\n%dз" % ["Купить" if _side.hero_saved.is_empty() else "Вернуть", level,
-				_side.get_hero_price()],
-		func() -> bool: return not _side.has_hero() and _side.gold >= _side.get_hero_price(),
-		func() -> void: buy_hero_pressed.emit(),
-		"Герой: качается до %d уровня, 3 навыка, ультимейт и пассивный навык +2 ко всем характеристикам. Опыт — за врагов, погибших рядом с ним. Погибший герой не возвращается сам: его покупают снова, дороже на %dз за уровень, и он выходит с тем же уровнем." % [
-			_side.rules.hero_data.max_level if _side.rules.hero_data else 0, _side.rules.hero_price_per_level])
+	_service_grid.columns = 3
+	for index: int in _side.rules.heroes.size():
+		var data: HeroData = _side.rules.heroes[index]
+		_add_service_button(
+			func() -> String:
+				if _side.has_hero(index):
+					return "%s в бою\nуровень %d" % [data.display_name, _side.heroes[index].level]
+				var level: int = maxi(1, _side.get_hero_level(index))
+				return "%s %s (ур. %d)\n%dз" % ["Купить" if _side.get_hero_level(index) == 0 else "Вернуть",
+					data.display_name, level, _side.get_hero_price(index)],
+			func() -> bool: return not _side.has_hero(index) and _side.gold >= _side.get_hero_price(index),
+			func() -> void: buy_hero_pressed.emit(index),
+			"%s: %s\nКачается до %d уровня: 3 навыка, ультимейт и пассивный навык +2 ко всем характеристикам. Опыт — за врагов, погибших рядом. Погибший герой не возвращается сам: его покупают снова, дороже на %dз за уровень, и он выходит с тем же уровнем." % [
+				data.display_name, ", ".join(data.abilities.map(func(a: AbilityData) -> String: return a.display_name)),
+				data.max_level, _side.rules.hero_price_per_level])
 	for item: LaneItemData in _side.rules.items:
 		_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
 			func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="AbilityData" format=3]
+
+[ext_resource type="Script" path="res://scripts/abilities/blast_effect.gd" id="1_blast"]
+[ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_ring"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="3_adata"]
+
+[sub_resource type="Resource" id="Resource_effect"]
+script = ExtResource("1_blast")
+damage = PackedFloat32Array(300, 500, 700)
+radius = 5.0
+cast_range = 12.0
+blast_scene = ExtResource("2_ring")
+
+[resource]
+script = ExtResource("3_adata")
+display_name = "Огненный дождь"
+short_name = "Дождь"
+description = "Ультимейт. Огонь с неба на ближайшего врага (до 12 м): огромный урон в большом круге."
+required_hero_levels = PackedInt32Array(6, 12, 18)
+mana_cost = PackedFloat32Array(175, 200, 225)
+cooldown = PackedFloat32Array(60)
+effect = SubResource("Resource_effect")

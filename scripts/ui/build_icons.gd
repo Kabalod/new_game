@@ -12,7 +12,22 @@ const VIEW_DIRECTION: Vector3 = Vector3(0.55, 0.5, -1.0)
 
 ## Picture for `building` of `side`.
 func make_icon(building: BuildingData, side: LaneSide) -> Texture2D:
-	var model: Node3D = _make_model(building, side)
+	return _render(_make_model(building, side))
+
+
+## Portrait of hero number `index` of `side` (in its colors).
+func make_hero_icon(side: LaneSide, index: int) -> Texture2D:
+	var hero: Hero = side.rules.hero_scene.instantiate()
+	side.paint_hero(hero, side.rules.heroes[index])
+	var visual: Node3D = hero.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		hero.remove_child(visual)
+		visual.owner = null
+	hero.free()
+	return _render(visual)
+
+
+func _render(model: Node3D) -> Texture2D:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(ICON_SIZE, ICON_SIZE)
 	viewport.own_world_3d = true

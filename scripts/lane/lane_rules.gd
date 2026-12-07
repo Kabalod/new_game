@@ -26,10 +26,10 @@ extends Resource
 @export var builder_data: UnitData
 
 @export_group("Hero")
-## Bought at the castle; one at a time. A dead hero doesn't come back by itself: it is bought
-## again, at the level it died with, for hero_price + hero_price_per_level × level.
+## Bought at the castle, each of them once (up to three at a time). A dead hero doesn't come back
+## by itself: it is bought again, at the level it died with, for hero_price + hero_price_per_level × level.
 @export var hero_scene: PackedScene
-@export var hero_data: HeroData
+@export var heroes: Array[HeroData] = []
 @export_range(0, 10000) var hero_price: int = 350
 @export_range(0, 1000) var hero_price_per_level: int = 30
 ## The hero gets experience for every enemy dying this close to it, meters…

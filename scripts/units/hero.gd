@@ -291,6 +291,8 @@ func get_cast_problem(index: int) -> String:
 		return "Навык перезаряжается"
 	if mana < get_ability(index).get_mana_cost(ability_levels[index]):
 		return "Не хватает маны"
+	if get_ability(index).effect != null:
+		return get_ability(index).effect.get_cast_problem(self)
 	return ""
 
 

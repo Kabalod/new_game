@@ -51,11 +51,11 @@ var research: Dictionary = {}
 var economy_zone: Rect2 = Rect2()
 ## The side's builder (one, can't be hurt, enemies ignore him).
 var builder: Unit = null
-## The side's hero (null = none: not bought yet, or dead).
-var hero: Hero = null
-## Level, experience and abilities of the hero that died (empty = never bought): it comes back
+## The side's heroes, one entry per LaneRules.heroes (null = not bought yet, or dead).
+var heroes: Array[Hero] = []
+## Per hero: level, experience and abilities it died with (empty = never bought); it comes back
 ## with them when bought again.
-var hero_saved: Dictionary = {}
+var hero_saved: Array[Dictionary] = []
 ## The builder's inventory: LaneRules.item_slots entries, null = empty slot.
 var items: Array[LaneItemData] = []
 var castle: LaneBuilding
@@ -117,6 +117,9 @@ func start() -> void:
 	nuke_cooldown_left = rules.nuke_first_delay
 	if items.size() != rules.item_slots:
 		items.resize(rules.item_slots)
+	if heroes.size() != rules.heroes.size():
+		heroes.resize(rules.heroes.size())
+		hero_saved.resize(rules.heroes.size())
 	if builder == null:
 		_spawn_builder()
 
@@ -512,68 +515,107 @@ func _spawn_builder() -> void:
 
 # --- Hero -------------------------------------------------------------------
 
-## Price of the hero now: the base price the first time, more for a higher level after it died.
-func get_hero_price() -> int:
-	if hero_saved.is_empty():
+## Price of hero `index` now: the base price the first time, more for a higher level after it died.
+func get_hero_price(index: int) -> int:
+	if hero_saved[index].is_empty():
 		return rules.hero_price
-	return rules.hero_price + rules.hero_price_per_level * int(hero_saved.level)
+	return rules.hero_price + rules.hero_price_per_level * int(hero_saved[index].level)
 
 
-func has_hero() -> bool:
+func has_hero(index: int) -> bool:
+	var hero: Hero = heroes[index] if index >= 0 and index < heroes.size() else null
 	return hero != null and is_instance_valid(hero) and not hero.is_dead
 
 
-## Buys the hero at the castle. Error text or "".
-func buy_hero() -> String:
-	if rules.hero_scene == null or rules.hero_data == null:
-		return "Героя в этом режиме нет"
+func get_alive_heroes() -> Array[Hero]:
+	var result: Array[Hero] = []
+	for index: int in heroes.size():
+		if has_hero(index):
+			result.append(heroes[index])
+	return result
+
+
+## Level of hero `index`: alive, or the one it died with (0 = never bought).
+func get_hero_level(index: int) -> int:
+	if has_hero(index):
+		return heroes[index].level
+	return 0 if hero_saved[index].is_empty() else int(hero_saved[index].level)
+
+
+## Buys hero `index` at the castle. Error text or "".
+func buy_hero(index: int) -> String:
+	if rules.hero_scene == null or index < 0 or index >= rules.heroes.size():
+		return "Такого героя нет"
 	if castle == null or castle.is_dead:
 		return "Замок разрушен"
-	if has_hero():
-		return "Герой уже в бою"
-	var price: int = get_hero_price()
+	if has_hero(index):
+		return "Этот герой уже в бою"
+	var price: int = get_hero_price(index)
 	if gold < price:
 		return missing_text({&"gold": price})
 	add_gold(-price)
+	var data: HeroData = rules.heroes[index]
 	var unit: Hero = rules.hero_scene.instantiate()
-	unit.data = rules.hero_data
+	unit.data = data
 	unit.team = team
+	paint_hero(unit, data)
+	var front: Vector3 = castle.global_position \
+		+ Vector3(forward, 0.0, 0.0) * (castle.data.body_radius + SPAWN_GAP + unit.data.body_radius)
+	unit.position = _units_root.to_local(_find_spawn_spot(front, unit.data.body_radius))
+	unit.rotation.y = atan2(-forward, 0.0)
+	var brain := LaneHeroBrain.new()
+	brain.name = "LaneHeroBrain"
+	brain.side = self
+	brain.always_active = get_node_or_null("LaneAI") != null
+	unit.add_child(brain)
+	_units_root.add_child(unit, true)
+	if not hero_saved[index].is_empty():
+		unit.restore_progress(hero_saved[index])
+	heroes[index] = unit
+	unit.killed_unit.connect(_on_trooper_killed)
+	unit.died.connect(_on_hero_died.bind(index, unit))
+	hero_changed.emit()
+	return ""
+
+
+## Body in the side's color, nose and blade in the hero's own color.
+func paint_hero(unit: Hero, data: HeroData) -> void:
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body != null:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color.darkened(0.25)
 		material.metallic = 0.4
 		body.material_override = material
-	var front: Vector3 = castle.global_position \
-		+ Vector3(forward, 0.0, 0.0) * (castle.data.body_radius + SPAWN_GAP + unit.data.body_radius)
-	unit.position = _units_root.to_local(_find_spawn_spot(front, unit.data.body_radius))
-	unit.rotation.y = atan2(-forward, 0.0)
-	_units_root.add_child(unit, true)
-	if not hero_saved.is_empty():
-		unit.restore_progress(hero_saved)
-	hero = unit
-	unit.killed_unit.connect(_on_trooper_killed)
-	unit.died.connect(_on_hero_died.bind(unit))
-	hero_changed.emit()
-	return ""
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = data.accent_color
+	for path: String in ["Visual/Nose", "Visual/Weapon/Blade"]:
+		var part: MeshInstance3D = unit.get_node_or_null(path) as MeshInstance3D
+		if part != null:
+			part.material_override = accent
 
 
-func _on_hero_died(unit: Hero) -> void:
-	hero_saved = unit.save_progress()
-	if hero == unit:
-		hero = null
+func _on_hero_died(index: int, unit: Hero) -> void:
+	hero_saved[index] = unit.save_progress()
+	if heroes[index] == unit:
+		heroes[index] = null
 	if enemy != null:
 		enemy.give_hero_experience(unit)
 	hero_changed.emit()
 
 
-## An enemy of this side died: the hero gets experience if it is close enough.
+## An enemy of this side died: heroes close enough share the experience for it.
 func give_hero_experience(victim: Unit) -> void:
-	if not has_hero() or victim == null or not is_instance_valid(victim):
+	if victim == null or not is_instance_valid(victim):
 		return
-	if UnitMover.flat_distance(hero.global_position, victim.global_position) > rules.hero_xp_radius:
+	var near: Array[Hero] = []
+	for hero: Hero in get_alive_heroes():
+		if UnitMover.flat_distance(hero.global_position, victim.global_position) <= rules.hero_xp_radius:
+			near.append(hero)
+	if near.is_empty():
 		return
-	hero.gain_experience(victim.get_max_health() * rules.hero_xp_per_health)
+	var amount: float = victim.get_max_health() * rules.hero_xp_per_health / near.size()
+	for hero: Hero in near:
+		hero.gain_experience(amount)
 
 
 # --- Items ------------------------------------------------------------------

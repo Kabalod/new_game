@@ -8,6 +8,8 @@ enum Attribute { STRENGTH, AGILITY, INTELLIGENCE }
 
 ## The primary attribute also adds attack damage.
 @export var primary_attribute: Attribute = Attribute.STRENGTH
+## Color of the hero's details (nose, blade), to tell heroes of one side apart.
+@export var accent_color: Color = Color(0.95, 0.85, 0.2)
 
 @export_group("Attributes")
 @export var base_strength: float = 22.0
