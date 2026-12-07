@@ -15,6 +15,12 @@ extends Resource
 ## Seconds.
 @export var cooldown: PackedFloat32Array = PackedFloat32Array([10.0])
 @export var effect: AbilityEffect
+## Passive: can't be cast; every level adds this much to all three attributes of the hero.
+@export_range(0, 100) var passive_all_attributes: int = 0
+
+
+func is_passive() -> bool:
+	return passive_all_attributes > 0
 
 
 func get_max_level() -> int:

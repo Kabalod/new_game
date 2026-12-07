@@ -91,6 +91,11 @@ func _process(delta: float) -> void:
 	_update_camera()
 
 
+## WASD moves the camera unless a unit that uses those keys is selected (the lane hero).
+func set_wasd_enabled(value: bool) -> void:
+	_wasd_enabled = value
+
+
 ## Moves the look point to `point` right away (for example, to center on the hero).
 func focus_on(point: Vector3) -> void:
 	position = Vector3(point.x, position.y, point.z)

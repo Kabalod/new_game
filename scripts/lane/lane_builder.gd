@@ -25,7 +25,7 @@ var task_point: Vector3 = Vector3.ZERO
 var task_slot: int = -1
 var task_chest: ItemChest = null
 ## The item being carried to the drop spot (the errand ends if it left its slot meanwhile).
-var task_item: ItemData = null
+var task_item: LaneItemData = null
 
 var _unit: Unit
 var _look_left: float = 0.0

@@ -9,6 +9,8 @@ extends Node
 ##   A click on an inventory slot takes the builder's item: LMB on the own castle sells it,
 ##     LMB on the ground sends the builder to drop it there in a chest; RMB or Esc puts it back.
 ##   LMB on a chest sends the builder to pick it up.
+##   The hero (F1 or LMB selects it): RMB on the ground walks, RMB on an enemy attacks,
+##     Q W E R cast its abilities, S stops.
 
 ## Emitted when the selected building or trooper changes (null = nothing selected).
 signal selection_changed(selected: Unit)
@@ -26,6 +28,8 @@ const GHOST_OK_COLOR: Color = Color(0.3, 1.0, 0.4, 0.45)
 const GHOST_BAD_COLOR: Color = Color(1.0, 0.25, 0.2, 0.45)
 ## Actions that start building the 1st, 2nd, 3rd… entry of the faction's build list
 ## (buildings, then towers).
+## Abilities of the selected hero, in its ability order (the 5th one is passive).
+const HERO_ABILITY_ACTIONS: Array[StringName] = [&"ability_1", &"ability_2", &"ability_3", &"ability_4"]
 const BUILD_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"item_4", &"item_5", &"item_6",
 	&"item_7", &"item_8"]
 
@@ -258,6 +262,22 @@ func _unhandled_input(event: InputEvent) -> void:
 		start_nuke_targeting()
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("select_hero"):
+		if side.has_hero():
+			select(side.hero)
+		else:
+			message.emit("Героя нет — его можно купить в замке")
+		get_viewport().set_input_as_handled()
+		return
+	if _hero_selected() and _hero_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	var order_click: InputEventMouseButton = event as InputEventMouseButton
+	if order_click != null and order_click.pressed and order_click.button_index == MOUSE_BUTTON_RIGHT \
+			and _hero_selected():
+		_order_hero(order_click.position)
+		get_viewport().set_input_as_handled()
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -279,6 +299,50 @@ func _unhandled_input(event: InputEvent) -> void:
 			message.emit("Строитель идёт за предметом: %s" % chest.item.display_name if problem.is_empty() else problem)
 		else:
 			select(unit)
+
+
+func _hero_selected() -> bool:
+	return side != null and side.has_hero() and selected == side.hero
+
+
+## Q W E R and S for the selected hero. Returns true if the key was one of them.
+func _hero_key(event: InputEvent) -> bool:
+	var hero: Hero = side.hero
+	for i: int in mini(HERO_ABILITY_ACTIONS.size(), hero.get_ability_count()):
+		if event.is_action_pressed(HERO_ABILITY_ACTIONS[i]):
+			cast_hero_ability(i)
+			return true
+	if event.is_action_pressed("stop"):
+		hero.order_stop()
+		return true
+	return false
+
+
+func cast_hero_ability(index: int) -> void:
+	if not side.has_hero():
+		return
+	var problem: String = side.hero.get_cast_problem(index)
+	if not problem.is_empty():
+		message.emit(problem)
+		return
+	side.hero.cast_ability(index)
+
+
+func learn_hero_ability(index: int) -> void:
+	if side.has_hero() and not side.hero.learn_ability(index):
+		message.emit("Нельзя изучить: нет очков навыков или нужен уровень героя выше")
+
+
+## RMB with the hero selected: attack the enemy under the mouse, or walk there.
+func _order_hero(screen_position: Vector2) -> void:
+	var hero: Hero = side.hero
+	var unit: Unit = _unit_at(screen_position)
+	if unit != null and hero.is_hostile_to(unit) and hero.can_target(unit) and not unit.is_invisible():
+		hero.order_attack(unit)
+		return
+	var point: Variant = _ground_point(screen_position)
+	if point != null:
+		hero.order_move(point)
 
 
 ## Double-click on an own building: selects every building of the same kind.

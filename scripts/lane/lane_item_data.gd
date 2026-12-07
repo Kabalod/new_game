@@ -1,4 +1,4 @@
-class_name ItemData
+class_name LaneItemData
 extends Resource
 ## An item of the "Битва баз" mode: bought at the castle, carried by the side's builder (up to
 ## LaneRules.item_slots), dropped on the ground in a chest (ItemChest) or sold back at the castle.

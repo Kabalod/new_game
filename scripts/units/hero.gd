@@ -61,15 +61,23 @@ func _physics_process(delta: float) -> void:
 # --- Attributes -------------------------------------------------------------
 
 func get_strength() -> int:
-	return floori(_hero_data.base_strength + _hero_data.strength_per_level * (level - 1)) + int(_item_total(&"bonus_strength"))
+	return floori(_hero_data.base_strength + _hero_data.strength_per_level * (level - 1)) + int(_item_total(&"bonus_strength")) + _passive_attributes()
 
 
 func get_agility() -> int:
-	return floori(_hero_data.base_agility + _hero_data.agility_per_level * (level - 1)) + int(_item_total(&"bonus_agility"))
+	return floori(_hero_data.base_agility + _hero_data.agility_per_level * (level - 1)) + int(_item_total(&"bonus_agility")) + _passive_attributes()
 
 
 func get_intelligence() -> int:
-	return floori(_hero_data.base_intelligence + _hero_data.intelligence_per_level * (level - 1)) + int(_item_total(&"bonus_intelligence"))
+	return floori(_hero_data.base_intelligence + _hero_data.intelligence_per_level * (level - 1)) + int(_item_total(&"bonus_intelligence")) + _passive_attributes()
+
+
+## Bonus to all attributes from learned passive abilities.
+func _passive_attributes() -> int:
+	var total: int = 0
+	for i: int in ability_levels.size():
+		total += _hero_data.abilities[i].passive_all_attributes * ability_levels[i]
+	return total
 
 
 func get_primary_attribute_value() -> int:
@@ -237,16 +245,46 @@ func can_learn_ability(index: int) -> bool:
 func learn_ability(index: int) -> bool:
 	if not can_learn_ability(index):
 		return false
+	var old_max_health: float = get_max_health()
+	var old_max_mana: float = get_max_mana()
 	ability_levels[index] += 1
 	skill_points -= 1
+	if get_ability(index).is_passive():
+		_on_max_health_changed(old_max_health)
+		_set_mana(mana + get_max_mana() - old_max_mana, true)
+		stats_changed.emit()
 	abilities_changed.emit()
 	return true
+
+
+## Brings back the level, experience and learned abilities a hero had (bought again after
+## dying, in the "Битва баз" mode), with full health and mana. Call after it is in the scene.
+func restore_progress(saved: Dictionary) -> void:
+	level = int(saved.level)
+	experience = float(saved.experience)
+	skill_points = int(saved.skill_points)
+	var levels: Array = saved.ability_levels
+	for i: int in mini(levels.size(), ability_levels.size()):
+		ability_levels[i] = int(levels[i])
+	health = get_max_health()
+	health_changed.emit(health, get_max_health())
+	_set_mana(get_max_mana(), true)
+	experience_changed.emit(experience, get_experience_needed(), level)
+	stats_changed.emit()
+	abilities_changed.emit()
+
+
+func save_progress() -> Dictionary:
+	return {"level": level, "experience": experience, "skill_points": skill_points,
+		"ability_levels": ability_levels.duplicate()}
 
 
 ## Why the ability can't be cast now ("" = it can).
 func get_cast_problem(index: int) -> String:
 	if is_dead:
 		return "Герой мёртв"
+	if get_ability(index).is_passive():
+		return "Пассивный навык, действует всегда"
 	if ability_levels[index] == 0:
 		return "Навык не изучен"
 	if _cooldowns[index] > 0.0:

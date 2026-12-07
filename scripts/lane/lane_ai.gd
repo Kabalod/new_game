@@ -4,6 +4,8 @@ extends Node
 ## first the economy it lacks (farms for the food its troops eat, lumber mills, quarries, then a
 ## forge and a bank), then a new building (in the front rows of its zone) or a tower (on its tower
 ## line), or an upgrade; it also uses the forge, the bank and the nuclear strike.
+## It buys a hero when it can (and again after it dies), learns its abilities, sends it at the
+## enemy castle, casts its abilities in fights and pulls it back home when it is badly hurt.
 ## Put it as a child of the LaneSide it plays for.
 
 ## Seconds between decisions.
@@ -20,6 +22,14 @@ extends Node
 
 var _side: LaneSide
 var _think_left: float = 0.0
+## The hero checks its fight more often than the rest of the thinking.
+var _hero_think_left: float = 0.0
+var _hero_retreating: bool = false
+
+const HERO_THINK: float = 0.5
+## The hero goes home below this share of health and back to fight above the other one.
+const HERO_RETREAT_HEALTH: float = 0.3
+const HERO_RETURN_HEALTH: float = 0.85
 
 
 func _ready() -> void:
@@ -29,6 +39,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_hero_think_left -= delta
+	if _hero_think_left <= 0.0:
+		_hero_think_left = HERO_THINK
+		_control_hero()
 	_think_left -= delta
 	if _think_left > 0.0:
 		return
@@ -38,6 +52,8 @@ func _process(delta: float) -> void:
 	_try_nuke()
 	_use_bank()
 	_buy_items()
+	if _try_buy_hero():
+		return
 	if _build_needed_economy():
 		return
 	if randf() < research_chance and _try_research():
@@ -129,11 +145,92 @@ func _try_research() -> bool:
 	return false
 
 
+## Buys (or buys back) the hero once it has a few buildings and the gold.
+func _try_buy_hero() -> bool:
+	if _side.has_hero() or _side.get_building_count() < 3:
+		return false
+	if _side.gold < _side.get_hero_price() + 50:
+		return false
+	_hero_retreating = false
+	return _side.buy_hero().is_empty()
+
+
+func _control_hero() -> void:
+	if not _side.has_hero():
+		return
+	var hero: Hero = _side.hero
+	_learn_hero_abilities(hero)
+	var health_share: float = hero.health / hero.get_max_health()
+	var foes_near: int = _count_foes(hero.global_position, 4.0)
+	if health_share < HERO_RETREAT_HEALTH and not _hero_retreating:
+		_hero_retreating = true
+		_cast_if_ready(hero, &"invisibility")
+		_cast_if_ready(hero, &"haste")
+		hero.order_move(_side.castle.global_position + Vector3(-_side.forward * 6.0, 0.0, 0.0))
+		return
+	if _hero_retreating:
+		if health_share >= HERO_RETURN_HEALTH:
+			_hero_retreating = false
+		else:
+			return
+	if foes_near >= 2:
+		_cast_if_ready(hero, &"stomp")
+	if foes_near >= 3 or (foes_near >= 1 and health_share < 0.6):
+		_cast_if_ready(hero, &"avatar")
+	if hero.current_order == Unit.Order.STOP and _side.enemy != null and _side.enemy.castle != null:
+		hero.order_attack_move(_side.enemy.castle.global_position)
+
+
+## Ultimate first, then the normal abilities evenly, then the passive.
+func _learn_hero_abilities(hero: Hero) -> void:
+	var guard: int = 0
+	while hero.skill_points > 0 and guard < 10:
+		guard += 1
+		var pick: int = -1
+		for i: int in hero.get_ability_count():
+			if not hero.can_learn_ability(i):
+				continue
+			var ability: AbilityData = hero.get_ability(i)
+			if pick < 0:
+				pick = i
+				continue
+			var best: AbilityData = hero.get_ability(pick)
+			var ultimate: bool = ability.get_required_hero_level(1) > 1
+			var best_ultimate: bool = best.get_required_hero_level(1) > 1
+			if best.is_passive() and not ability.is_passive():
+				pick = i
+			elif ultimate and not best_ultimate and not ability.is_passive():
+				pick = i
+			elif not ability.is_passive() and not best.is_passive() and ultimate == best_ultimate \
+					and hero.ability_levels[i] < hero.ability_levels[pick]:
+				pick = i
+		if pick < 0 or not hero.learn_ability(pick):
+			return
+
+
+## Casts the hero's ability whose resource file is named `id` (stomp, haste…), if it can.
+func _cast_if_ready(hero: Hero, id: StringName) -> void:
+	for i: int in hero.get_ability_count():
+		if hero.get_ability(i).resource_path.get_file().get_basename() == id:
+			if hero.get_cast_problem(i).is_empty():
+				hero.cast_ability(i)
+			return
+
+
+func _count_foes(point: Vector3, radius: float) -> int:
+	var count: int = 0
+	for unit: Unit in UnitGrid.units_near(get_tree(), point, radius):
+		if not unit.is_dead and unit.team != _side.team and not unit is LaneBuilding \
+				and UnitMover.flat_distance(point, unit.global_position) <= radius:
+			count += 1
+	return count
+
+
 ## Spare gold buys an item it doesn't have yet (wand first).
 func _buy_items() -> void:
 	if _side.get_free_slot() < 0 or _side.get_building_count() < 4:
 		return
-	for item: ItemData in _side.rules.items:
+	for item: LaneItemData in _side.rules.items:
 		if not _side.items.has(item) and _side.gold >= item.price + 300:
 			_side.buy_item(item)
 			return

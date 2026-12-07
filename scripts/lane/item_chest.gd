@@ -1,13 +1,13 @@
 class_name ItemChest
 extends Node3D
-## A chest on the ground holding one item (ItemData) the builder dropped. The player clicks it
+## A chest on the ground holding one item (LaneItemData) the builder dropped. The player clicks it
 ## to send the builder to pick it up. Any side's builder can pick it up.
 
 const GROUP: StringName = &"lane_chests"
 ## Clicks this close to the chest (on the ground) count as clicks on it, meters.
 const CLICK_RADIUS: float = 1.2
 
-var item: ItemData
+var item: LaneItemData
 
 
 func _ready() -> void:

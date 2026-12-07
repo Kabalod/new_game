@@ -76,7 +76,8 @@ func _update_progress() -> void:
 
 func _watch_mana() -> void:
 	var pool: UnitMana = UnitMana.of(_unit)
-	if pool == null:
+	var hero: Hero = _unit as Hero
+	if pool == null and hero == null:
 		return
 	_mana_watched = true
 	var back := ColorRect.new()
@@ -90,12 +91,17 @@ func _watch_mana() -> void:
 	_mana_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mana_fill.position = Vector2(1.0, size.y)
 	add_child(_mana_fill)
-	pool.changed.connect(_on_mana_changed)
-	_on_mana_changed(pool.mana, pool.max_mana)
+	if pool != null:
+		pool.changed.connect(_on_mana_changed)
+		_on_mana_changed(pool.mana, pool.max_mana)
+	else:
+		hero.mana_changed.connect(_on_mana_changed)
+		_on_mana_changed(hero.mana, hero.get_max_mana())
 
 
 func _on_mana_changed(current: float, maximum: float) -> void:
-	_mana_fill.size = Vector2((size.x - 2.0) * clampf(current / maximum, 0.0, 1.0), MANA_HEIGHT - 1.0)
+	var share: float = clampf(current / maximum, 0.0, 1.0) if maximum > 0.0 else 0.0
+	_mana_fill.size = Vector2((size.x - 2.0) * share, MANA_HEIGHT - 1.0)
 
 
 func _on_health_changed(current: float, maximum: float) -> void:

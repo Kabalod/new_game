@@ -1,0 +1,49 @@
+[gd_resource type="Resource" script_class="HeroData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/hero_data.gd" id="1_hero"]
+[ext_resource type="Resource" path="res://data/lane/heroes/abilities/stomp.tres" id="2_q"]
+[ext_resource type="Resource" path="res://data/lane/heroes/abilities/haste.tres" id="3_w"]
+[ext_resource type="Resource" path="res://data/lane/heroes/abilities/invisibility.tres" id="4_e"]
+[ext_resource type="Resource" path="res://data/lane/heroes/abilities/avatar.tres" id="5_r"]
+[ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="6_ad"]
+[ext_resource type="Resource" path="res://data/lane/heroes/abilities/attribute_bonus.tres" id="7_pass"]
+
+[resource]
+script = ExtResource("1_hero")
+display_name = "Герой"
+max_health = 150.0
+body_radius = 0.4
+armor = 0.0
+health_regen = 0.25
+move_speed = 5.0
+turn_speed = 450.0
+max_move_angle = 60.0
+attack_damage = 12.0
+attack_range = 0.8
+attack_cooldown = 1.5
+attack_point = 0.35
+attack_backswing = 0.4
+acquire_range = 6.0
+leash_range = 15.0
+primary_attribute = 0
+base_strength = 22.0
+strength_per_level = 2.7
+base_agility = 14.0
+agility_per_level = 1.5
+base_intelligence = 16.0
+intelligence_per_level = 1.8
+health_per_strength = 25.0
+health_regen_per_strength = 0.05
+armor_per_agility = 0.3
+attack_speed_per_agility = 0.02
+mana_per_intelligence = 15.0
+mana_regen_per_intelligence = 0.05
+damage_per_primary = 1.0
+base_mana = 0.0
+base_mana_regen = 0.01
+max_level = 99
+xp_first_level = 100.0
+xp_step = 40.0
+skill_points_at_start = 1
+skill_points_per_level = 1
+abilities = Array[ExtResource("6_ad")]([ExtResource("2_q"), ExtResource("3_w"), ExtResource("4_e"), ExtResource("5_r"), ExtResource("7_pass")])

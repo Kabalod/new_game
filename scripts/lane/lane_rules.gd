@@ -25,9 +25,21 @@ extends Resource
 @export var builder_scene: PackedScene
 @export var builder_data: UnitData
 
+@export_group("Hero")
+## Bought at the castle; one at a time. A dead hero doesn't come back by itself: it is bought
+## again, at the level it died with, for hero_price + hero_price_per_level × level.
+@export var hero_scene: PackedScene
+@export var hero_data: HeroData
+@export_range(0, 10000) var hero_price: int = 350
+@export_range(0, 1000) var hero_price_per_level: int = 30
+## The hero gets experience for every enemy dying this close to it, meters…
+@export_range(1.0, 100.0, 0.5) var hero_xp_radius: float = 15.0
+## …this much per point of the dead one's maximum health.
+@export_range(0.0, 5.0, 0.01) var hero_xp_per_health: float = 0.25
+
 @export_group("Items")
 ## Sold at the castle; the builder carries them.
-@export var items: Array[ItemData] = []
+@export var items: Array[LaneItemData] = []
 @export_range(1, 12) var item_slots: int = 6
 ## Share of the price paid back when an item is sold at the castle.
 @export_range(0.0, 1.0, 0.05) var item_sell_share: float = 0.5

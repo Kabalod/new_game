@@ -93,8 +93,17 @@ func _ready() -> void:
 	controller.message.connect(hud.show_message)
 	controller.group_changed.connect(hud.show_group)
 	controller.held_item_changed.connect(hud.show_held_item)
+	controller.selection_changed.connect(func(unit: Unit) -> void:
+		camera_rig.set_wasd_enabled(not unit is Hero))
+	hud.buy_hero_pressed.connect(func() -> void:
+		var problem: String = player.buy_hero()
+		_report(problem)
+		if problem.is_empty():
+			controller.select(player.hero))
+	hud.hero_ability_pressed.connect(controller.cast_hero_ability)
+	hud.hero_learn_pressed.connect(controller.learn_hero_ability)
 	hud.item_slot_pressed.connect(controller.hold_item)
-	hud.buy_item_pressed.connect(func(item: ItemData) -> void: _report(player.buy_item(item)))
+	hud.buy_item_pressed.connect(func(item: LaneItemData) -> void: _report(player.buy_item(item)))
 	hud.research_pressed.connect(func(troop_class: StringName, stat: StringName) -> void:
 		_report(player.do_research(troop_class, stat)))
 	hud.bank_pressed.connect(_on_bank_pressed)

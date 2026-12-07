@@ -17,6 +17,8 @@ signal buildings_changed
 signal castle_destroyed
 ## The builder's items changed (bought, sold, dropped, picked up).
 signal items_changed
+## The hero was bought or died.
+signal hero_changed
 
 ## How many random spots to try when placing a new trooper.
 const SPAWN_ATTEMPTS: int = 20
@@ -49,8 +51,13 @@ var research: Dictionary = {}
 var economy_zone: Rect2 = Rect2()
 ## The side's builder (one, can't be hurt, enemies ignore him).
 var builder: Unit = null
+## The side's hero (null = none: not bought yet, or dead).
+var hero: Hero = null
+## Level, experience and abilities of the hero that died (empty = never bought): it comes back
+## with them when bought again.
+var hero_saved: Dictionary = {}
 ## The builder's inventory: LaneRules.item_slots entries, null = empty slot.
-var items: Array[ItemData] = []
+var items: Array[LaneItemData] = []
 var castle: LaneBuilding
 ## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
@@ -503,6 +510,72 @@ func _spawn_builder() -> void:
 	unit.killed_unit.connect(_on_trooper_killed)  # wand kills pay like troop kills
 
 
+# --- Hero -------------------------------------------------------------------
+
+## Price of the hero now: the base price the first time, more for a higher level after it died.
+func get_hero_price() -> int:
+	if hero_saved.is_empty():
+		return rules.hero_price
+	return rules.hero_price + rules.hero_price_per_level * int(hero_saved.level)
+
+
+func has_hero() -> bool:
+	return hero != null and is_instance_valid(hero) and not hero.is_dead
+
+
+## Buys the hero at the castle. Error text or "".
+func buy_hero() -> String:
+	if rules.hero_scene == null or rules.hero_data == null:
+		return "Героя в этом режиме нет"
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	if has_hero():
+		return "Герой уже в бою"
+	var price: int = get_hero_price()
+	if gold < price:
+		return missing_text({&"gold": price})
+	add_gold(-price)
+	var unit: Hero = rules.hero_scene.instantiate()
+	unit.data = rules.hero_data
+	unit.team = team
+	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
+	if body != null:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color.darkened(0.25)
+		material.metallic = 0.4
+		body.material_override = material
+	var front: Vector3 = castle.global_position \
+		+ Vector3(forward, 0.0, 0.0) * (castle.data.body_radius + SPAWN_GAP + unit.data.body_radius)
+	unit.position = _units_root.to_local(_find_spawn_spot(front, unit.data.body_radius))
+	unit.rotation.y = atan2(-forward, 0.0)
+	_units_root.add_child(unit, true)
+	if not hero_saved.is_empty():
+		unit.restore_progress(hero_saved)
+	hero = unit
+	unit.killed_unit.connect(_on_trooper_killed)
+	unit.died.connect(_on_hero_died.bind(unit))
+	hero_changed.emit()
+	return ""
+
+
+func _on_hero_died(unit: Hero) -> void:
+	hero_saved = unit.save_progress()
+	if hero == unit:
+		hero = null
+	if enemy != null:
+		enemy.give_hero_experience(unit)
+	hero_changed.emit()
+
+
+## An enemy of this side died: the hero gets experience if it is close enough.
+func give_hero_experience(victim: Unit) -> void:
+	if not has_hero() or victim == null or not is_instance_valid(victim):
+		return
+	if UnitMover.flat_distance(hero.global_position, victim.global_position) > rules.hero_xp_radius:
+		return
+	hero.gain_experience(victim.get_max_health() * rules.hero_xp_per_health)
+
+
 # --- Items ------------------------------------------------------------------
 
 func get_free_slot() -> int:
@@ -510,7 +583,7 @@ func get_free_slot() -> int:
 
 
 ## Buys an item at the castle into the builder's first free slot. Error text or "".
-func buy_item(item: ItemData) -> String:
+func buy_item(item: LaneItemData) -> String:
 	if castle == null or castle.is_dead:
 		return "Замок разрушен"
 	if get_free_slot() < 0:
@@ -523,7 +596,7 @@ func buy_item(item: ItemData) -> String:
 	return ""
 
 
-func get_item_sell_price(item: ItemData) -> int:
+func get_item_sell_price(item: LaneItemData) -> int:
 	return roundi(item.price * rules.item_sell_share)
 
 
@@ -773,6 +846,9 @@ func _spawn_trooper(building: LaneBuilding) -> void:
 	_alive_troops += 1
 	unit.tree_exited.connect(func() -> void: _alive_troops -= 1)
 	unit.killed_unit.connect(_on_trooper_killed)
+	unit.died.connect(func() -> void:
+		if enemy != null:
+			enemy.give_hero_experience(unit))
 
 
 ## Team color on the body, so both armies are easy to tell apart.

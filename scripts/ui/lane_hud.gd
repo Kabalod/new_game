@@ -17,7 +17,11 @@ signal sell_pressed
 signal nuke_pressed
 ## An inventory slot of the builder was clicked / an item bought at the castle.
 signal item_slot_pressed(slot: int)
-signal buy_item_pressed(item: ItemData)
+signal buy_item_pressed(item: LaneItemData)
+## The hero: bought at the castle; ability cast / learned by its button.
+signal buy_hero_pressed
+signal hero_ability_pressed(index: int)
+signal hero_learn_pressed(index: int)
 ## Forge improvement chosen (class of troops and stat, see LaneForge).
 signal research_pressed(troop_class: StringName, stat: StringName)
 ## Bank: action is &"income", &"sell" or &"buy"; kind is the resource for trade.
@@ -51,7 +55,7 @@ var _economy_row: HBoxContainer
 ## Buttons of the selected forge or bank: [{button, text: Callable, enabled: Callable}].
 var _service_grid: GridContainer
 var _service_entries: Array[Dictionary] = []
-var _service_of: LaneBuilding = null
+var _service_of: Unit = null
 ## Forge menu: the class of troops being looked at (empty = choosing the class).
 var _forge_class: StringName = &""
 var _group: Array[LaneBuilding] = []
@@ -151,7 +155,7 @@ func _refresh_slots() -> void:
 		return
 	for slot: int in _slot_buttons.size():
 		var button: Button = _slot_buttons[slot]
-		var item: ItemData = _side.items[slot] if slot < _side.items.size() else null
+		var item: LaneItemData = _side.items[slot] if slot < _side.items.size() else null
 		button.text = "—" if item == null else item.short_name
 		button.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5) if item == null else item.color.lightened(0.3))
 		button.modulate = Color(1.6, 1.6, 0.8) if slot == _held_slot else Color.WHITE
@@ -237,7 +241,7 @@ func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
 		_rebuild_service()
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар. F1: герой.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% LaneController.BUILD_ACTIONS.size()
 		_upgrade_button.visible = false
 		_sell_button.visible = false
@@ -268,9 +272,12 @@ func _refresh_info() -> void:
 				_upgrade_button.text += ", " + gains
 			_upgrade_button.disabled = not _side.can_pay(next.get_cost())
 	else:
-		_info_label.text = _trooper_info(_selected)
+		var hero: Hero = _selected as Hero
+		_info_label.text = _hero_info(hero) if hero != null else _trooper_info(_selected)
 		_upgrade_button.visible = false
 		_sell_button.visible = false
+		if hero != null and hero == _side.hero and _service_of != hero:
+			_rebuild_service()
 
 
 func _building_info(building: LaneBuilding) -> String:
@@ -322,6 +329,22 @@ func _mana_line(unit: Unit) -> String:
 	if pool == null:
 		return ""
 	return "Мана %d/%d (+%.1f/с)" % [roundi(pool.mana), roundi(pool.max_mana), pool.get_regen()]
+
+
+func _hero_info(hero: Hero) -> String:
+	var lines: PackedStringArray = []
+	var owner_text: String = "ваш" if hero.team == _side.team else "враг"
+	var xp_text: String = "максимум" if hero.is_max_level() else "опыт %d/%d" % [roundi(hero.experience),
+		roundi(hero.get_experience_needed())]
+	lines.append("%s (%s) · уровень %d, %s · очков навыков %d" % [hero.data.display_name, owner_text, hero.level,
+		xp_text, hero.skill_points])
+	lines.append("Здоровье %d/%d · мана %d/%d · урон %d · броня %.1f" % [roundi(hero.health),
+		roundi(hero.get_max_health()), roundi(hero.mana), roundi(hero.get_max_mana()),
+		roundi(hero.get_attack_damage()), hero.get_armor()])
+	lines.append("Сила %d · ловкость %d · разум %d" % [hero.get_strength(), hero.get_agility(), hero.get_intelligence()])
+	if hero.team == _side.team:
+		lines.append("ПКМ: идти / атаковать. Q W E R: навыки, S: стоп. Погибший герой не возвращается сам — его покупают в замке снова, с тем же уровнем.")
+	return "\n".join(lines)
 
 
 func _trooper_info(unit: Unit) -> String:
@@ -524,15 +547,20 @@ func _build_bottom() -> void:
 
 ## Fills the forge or bank buttons for the selected building (or clears them).
 func _rebuild_service(force: bool = false) -> void:
+	var hero: Hero = _selected as Hero if _side != null and _selected == _side.hero else null
 	var building: LaneBuilding = _selected as LaneBuilding
-	if building == _service_of and building != null and not force:
+	var target: Unit = hero if hero != null else building
+	if target == _service_of and target != null and not force:
 		return
-	if building != _service_of:
+	if target != _service_of:
 		_forge_class = &""
-	_service_of = building
+	_service_of = target
 	for child: Node in _service_grid.get_children():
 		child.queue_free()
 	_service_entries.clear()
+	if hero != null:
+		_build_hero_buttons(hero)
+		return
 	if building != null and _side != null and building == _side.castle:
 		_build_shop_buttons()
 		return
@@ -587,13 +615,62 @@ func _build_forge_buttons() -> void:
 
 ## Castle: the item shop (items go to the builder).
 func _build_shop_buttons() -> void:
-	_service_grid.columns = 3
-	for item: ItemData in _side.rules.items:
+	_service_grid.columns = 2
+	_add_service_button(
+		func() -> String:
+			if _side.has_hero():
+				return "Герой в бою\nуровень %d" % _side.hero.level
+			var level: int = 1 if _side.hero_saved.is_empty() else int(_side.hero_saved.level)
+			return "%s героя (ур. %d)\n%dз" % ["Купить" if _side.hero_saved.is_empty() else "Вернуть", level,
+				_side.get_hero_price()],
+		func() -> bool: return not _side.has_hero() and _side.gold >= _side.get_hero_price(),
+		func() -> void: buy_hero_pressed.emit(),
+		"Герой: качается до %d уровня, 3 навыка, ультимейт и пассивный навык +2 ко всем характеристикам. Опыт — за врагов, погибших рядом с ним. Погибший герой не возвращается сам: его покупают снова, дороже на %dз за уровень, и он выходит с тем же уровнем." % [
+			_side.rules.hero_data.max_level if _side.rules.hero_data else 0, _side.rules.hero_price_per_level])
+	for item: LaneItemData in _side.rules.items:
 		_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
 			func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
 			func() -> void: buy_item_pressed.emit(item),
 			"%s — %d золота\n%s\nПредмет получает строитель (%d слотов)." % [item.display_name, item.price,
 				item.description, _side.rules.item_slots])
+
+
+## Hero: one button per ability to cast it (Q W E R; the 5th is passive) and one to learn it.
+func _build_hero_buttons(hero: Hero) -> void:
+	var count: int = hero.get_ability_count()
+	_service_grid.columns = count
+	var keys: PackedStringArray = ["Q", "W", "E", "R", ""]
+	for i: int in count:
+		var ability: AbilityData = hero.get_ability(i)
+		_add_service_button(
+			func() -> String:
+				if not is_instance_valid(hero):
+					return ""
+				var level: int = hero.ability_levels[i]
+				var head: String = "%s %s" % [keys[i] if i < keys.size() else "", ability.short_name]
+				if ability.is_passive():
+					return "%s\n+%d всем, ур. %d" % [ability.short_name, ability.passive_all_attributes * level, level]
+				if level == 0:
+					return head + "\nне изучен"
+				var cooldown: float = hero.get_cooldown_left(i)
+				return "%s %d\n%s" % [head, level, ("%d с" % ceili(cooldown)) if cooldown > 0.0 \
+					else "%d маны" % roundi(ability.get_mana_cost(level))],
+			func() -> bool: return is_instance_valid(hero) and not ability.is_passive() and hero.get_cast_problem(i).is_empty(),
+			func() -> void: hero_ability_pressed.emit(i),
+			"%s\n%s" % [ability.display_name, ability.description])
+	for i: int in count:
+		var ability: AbilityData = hero.get_ability(i)
+		_add_service_button(
+			func() -> String:
+				if not is_instance_valid(hero):
+					return ""
+				var next: int = hero.ability_levels[i] + 1
+				if next > ability.get_max_level():
+					return "макс."
+				return "+ изучить\n(ур. героя %d)" % ability.get_required_hero_level(next),
+			func() -> bool: return is_instance_valid(hero) and hero.can_learn_ability(i),
+			func() -> void: hero_learn_pressed.emit(i),
+			"Потратить очко навыков на «%s»" % ability.display_name)
 
 
 func _build_bank_buttons() -> void:
