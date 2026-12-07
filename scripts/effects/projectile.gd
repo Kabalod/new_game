@@ -37,4 +37,7 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	global_position += to_target.normalized() * step
-	look_at(_last_target_point)
+	var ahead: Vector3 = _last_target_point - global_position
+	# look_at fails when the point is (almost) here or straight above/below.
+	if ahead.length() > 0.01 and Vector2(ahead.x, ahead.z).length() > 0.001:
+		look_at(_last_target_point)
