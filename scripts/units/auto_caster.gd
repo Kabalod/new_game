@@ -1,7 +1,8 @@
 class_name AutoCaster
 extends Node
-## Lets a non-hero unit (a boss) use an ability by itself: when a hostile unit is within
-## `trigger_range`, the ability's effect fires, then waits for its cooldown.
+## Lets a non-hero unit (a boss, a trooper, a tower) use an ability by itself: when a hostile unit
+## is within `trigger_range` (and, if the unit has UnitMana, there is mana for it), the ability's
+## effect fires, then waits for its cooldown.
 
 @export var ability: AbilityData
 @export var ability_level: int = 1
@@ -30,9 +31,13 @@ func _physics_process(delta: float) -> void:
 	_cooldown_left -= delta
 	if _cooldown_left > 0.0:
 		return
-	if _unit.find_nearest_hostile(trigger_range) == null:
+	var pool: UnitMana = UnitMana.of(_unit)
+	var cost: float = ability.get_mana_cost(ability_level) if pool != null else 0.0
+	if (pool != null and pool.mana < cost) or _unit.find_nearest_hostile(trigger_range) == null:
 		# Look again a bit later, not every frame (many troops have casters).
 		_cooldown_left = RECHECK_TIME
 		return
+	if pool != null:
+		pool.spend(cost)
 	ability.effect.apply(_unit, ability_level)
-	_cooldown_left = ability.get_cooldown(ability_level) * _unit.spell_cooldown_multiplier
+	_cooldown_left = ability.get_cooldown(ability_level)

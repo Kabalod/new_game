@@ -49,6 +49,8 @@ var _economy_row: HBoxContainer
 var _service_grid: GridContainer
 var _service_entries: Array[Dictionary] = []
 var _service_of: LaneBuilding = null
+## Forge menu: the class of troops being looked at (empty = choosing the class).
+var _forge_class: StringName = &""
 var _group: Array[LaneBuilding] = []
 var _build_buttons: Array[Button] = []
 var _info_label: Label
@@ -242,6 +244,8 @@ func _building_info(building: LaneBuilding) -> String:
 			produce.append("+%d %s" % [building.get_income(kind), LaneSide.RESOURCE_NAMES[kind]])
 	if not produce.is_empty():
 		lines.append("Каждую волну: %s" % ", ".join(produce))
+	if data.is_tower and not _mana_line(building).is_empty():
+		lines.append(_mana_line(building))
 	if data.is_tower:
 		lines.append("Башня: урон %d, выстрел раз в %.1f с, дальность %.1f м" % [
 			roundi(building.get_attack_damage()), data.stats.attack_cooldown, data.stats.attack_range])
@@ -260,6 +264,14 @@ func _building_info(building: LaneBuilding) -> String:
 	return "\n".join(lines)
 
 
+## "Мана 40/100 (+1.5/с)" for a unit with mana, or "".
+func _mana_line(unit: Unit) -> String:
+	var pool: UnitMana = UnitMana.of(unit)
+	if pool == null:
+		return ""
+	return "Мана %d/%d (+%.1f/с)" % [roundi(pool.mana), roundi(pool.max_mana), pool.get_regen()]
+
+
 func _trooper_info(unit: Unit) -> String:
 	var lines: PackedStringArray = []
 	var owner_text: String = "ваш" if unit.team == _side.team else "враг"
@@ -267,6 +279,9 @@ func _trooper_info(unit: Unit) -> String:
 	lines.append("Здоровье %d/%d · урон %d · броня %.0f · дальность %.1f м" % [roundi(unit.health),
 		roundi(unit.get_max_health()), roundi(unit.get_attack_damage()), unit.get_armor(), unit.data.attack_range])
 	lines.append(_attack_kind(unit.data))
+	var mana_line: String = _mana_line(unit)
+	if not mana_line.is_empty():
+		lines.append(mana_line)
 	var soldier: LaneSoldier = unit.get_node_or_null("LaneSoldier") as LaneSoldier
 	if soldier != null:
 		lines.append("Из здания: %s" % soldier.source_name)
@@ -445,10 +460,12 @@ func _build_bottom() -> void:
 # --- Forge and bank -------------------------------------------------------------
 
 ## Fills the forge or bank buttons for the selected building (or clears them).
-func _rebuild_service() -> void:
+func _rebuild_service(force: bool = false) -> void:
 	var building: LaneBuilding = _selected as LaneBuilding
-	if building == _service_of and building != null:
+	if building == _service_of and building != null and not force:
 		return
+	if building != _service_of:
+		_forge_class = &""
 	_service_of = building
 	for child: Node in _service_grid.get_children():
 		child.queue_free()
@@ -462,26 +479,44 @@ func _rebuild_service() -> void:
 			_build_bank_buttons()
 
 
+## Forge, step 1: the class of troops; step 2: its five improvements and "Назад".
 func _build_forge_buttons() -> void:
-	_service_grid.columns = LaneForge.CLASSES.size()
-	for troop_class: StringName in LaneForge.CLASSES:
-		var header := Label.new()
-		header.text = LaneForge.CLASS_NAMES[troop_class]
-		header.add_theme_font_size_override("font_size", 12)
-		_service_grid.add_child(header)
-	for stat: StringName in LaneForge.STATS:
+	if _forge_class == &"":
+		_service_grid.columns = 2
 		for troop_class: StringName in LaneForge.CLASSES:
-			var tooltip: String = "%s: %s — %s" % [LaneForge.CLASS_NAMES[troop_class], LaneForge.STAT_NAMES[stat],
-				LaneForge.describe(stat)]
 			_add_service_button(
 				func() -> String:
-					var cost: Dictionary = _side.get_research_cost(troop_class, stat)
-					return "%s %d/%d%s" % [LaneForge.STAT_NAMES[stat], _side.get_research_level(troop_class, stat),
-						_side.rules.forge_levels, "" if cost.is_empty() else "\n" + LaneSide.cost_text(cost)],
-				func() -> bool:
-					var cost: Dictionary = _side.get_research_cost(troop_class, stat)
-					return not cost.is_empty() and _side.can_pay(cost),
-				func() -> void: research_pressed.emit(troop_class, stat), tooltip)
+					var done: int = 0
+					for stat: StringName in LaneForge.STATS:
+						done += _side.get_research_level(troop_class, stat)
+					return "%s\nулучшений %d/%d" % [LaneForge.CLASS_NAMES[troop_class], done,
+						LaneForge.STATS.size() * _side.rules.forge_levels],
+				func() -> bool: return true,
+				func() -> void:
+					_forge_class = troop_class
+					_rebuild_service.call_deferred(true),
+				"Выбрать улучшения для класса: %s" % LaneForge.CLASS_NAMES[troop_class])
+		return
+	_service_grid.columns = 3
+	var troop_class: StringName = _forge_class
+	_add_service_button(func() -> String: return "← Назад\n%s" % LaneForge.CLASS_NAMES[troop_class],
+		func() -> bool: return true,
+		func() -> void:
+			_forge_class = &""
+			_rebuild_service.call_deferred(true),
+		"К выбору класса войск")
+	for stat: StringName in LaneForge.STATS:
+		var tooltip: String = "%s: %s — %s" % [LaneForge.CLASS_NAMES[troop_class], LaneForge.STAT_NAMES[stat],
+			LaneForge.describe(stat)]
+		_add_service_button(
+			func() -> String:
+				var cost: Dictionary = _side.get_research_cost(troop_class, stat)
+				return "%s %d/%d%s" % [LaneForge.STAT_NAMES[stat], _side.get_research_level(troop_class, stat),
+					_side.rules.forge_levels, "" if cost.is_empty() else "\n" + LaneSide.cost_text(cost)],
+			func() -> bool:
+				var cost: Dictionary = _side.get_research_cost(troop_class, stat)
+				return not cost.is_empty() and _side.can_pay(cost),
+			func() -> void: research_pressed.emit(troop_class, stat), tooltip)
 
 
 func _build_bank_buttons() -> void:

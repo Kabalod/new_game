@@ -15,8 +15,8 @@ const ATTACK_PER_LEVEL: float = 0.1
 const ARMOR_PER_LEVEL: float = 1.0
 const ATTACK_SPEED_PER_LEVEL: float = 0.1
 const HEALTH_PER_LEVEL: float = 0.1
-## Mana: troops' own spells come back this much faster per level.
-const MANA_PER_LEVEL: float = 0.1
+## Mana: troops with active skills get mana back this much faster per level (more casts).
+const MANA_PER_LEVEL: float = 0.25
 
 
 static func key(troop_class: StringName, stat: StringName) -> String:
@@ -46,7 +46,7 @@ static func describe(stat: StringName) -> String:
 		&"health":
 			return "+%d%% к здоровью за уровень" % roundi(HEALTH_PER_LEVEL * 100.0)
 		&"mana":
-			return "заклинания воинов перезаряжаются на %d%% быстрее за уровень" % roundi(MANA_PER_LEVEL * 100.0)
+			return "+%d%% к восстановлению маны за уровень (у воинов с активными умениями)" % roundi(MANA_PER_LEVEL * 100.0)
 	return ""
 
 
@@ -58,4 +58,4 @@ static func apply(unit: Unit, research: Dictionary) -> void:
 	unit.armor_bonus += ARMOR_PER_LEVEL * level.call(&"armor")
 	unit.attack_speed_multiplier += ATTACK_SPEED_PER_LEVEL * level.call(&"attack_speed")
 	unit.health_multiplier += HEALTH_PER_LEVEL * level.call(&"health")
-	unit.spell_cooldown_multiplier = 1.0 / (1.0 + MANA_PER_LEVEL * level.call(&"mana"))
+	unit.mana_regen_multiplier += MANA_PER_LEVEL * level.call(&"mana")

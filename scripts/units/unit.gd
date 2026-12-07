@@ -80,8 +80,8 @@ var damage_multiplier: float = 1.0
 var armor_bonus: float = 0.0
 ## 1.2 = attacks 20% faster (heroes count their own attack speed instead).
 var attack_speed_multiplier: float = 1.0
-## Cooldowns of abilities the unit uses by itself (AutoCaster) are multiplied by this.
-var spell_cooldown_multiplier: float = 1.0
+## Mana regeneration of a unit with UnitMana is multiplied by this (forge "Мана" improvement).
+var mana_regen_multiplier: float = 1.0
 var current_order: Order = Order.STOP
 var attack_phase: AttackPhase = AttackPhase.NONE
 ## Melee unit that can't reach its target because others take all spots around it.

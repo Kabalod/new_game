@@ -10,6 +10,13 @@ extends Control
 @onready var _unit: Unit = get_parent() as Unit
 @onready var _fill: ColorRect = $Fill
 
+const MANA_HEIGHT: float = 3.0
+const MANA_COLOR: Color = Color(0.3, 0.55, 1.0)
+
+## Thin blue strip under the bar, for units with mana (UnitMana); made when the mana appears.
+var _mana_fill: ColorRect
+var _mana_watched: bool = false
+
 
 func _ready() -> void:
 	assert(_unit != null, "HealthBar must be a direct child of a Unit")
@@ -34,6 +41,32 @@ func _process(_delta: float) -> void:
 		return
 	visible = true
 	position = (camera.unproject_position(point) - size * 0.5).round()
+	if not _mana_watched:
+		_watch_mana()
+
+
+func _watch_mana() -> void:
+	var pool: UnitMana = UnitMana.of(_unit)
+	if pool == null:
+		return
+	_mana_watched = true
+	var back := ColorRect.new()
+	back.color = Color(0.05, 0.05, 0.05, 0.85)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	back.position = Vector2(0.0, size.y)
+	back.size = Vector2(size.x, MANA_HEIGHT)
+	add_child(back)
+	_mana_fill = ColorRect.new()
+	_mana_fill.color = MANA_COLOR
+	_mana_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mana_fill.position = Vector2(1.0, size.y)
+	add_child(_mana_fill)
+	pool.changed.connect(_on_mana_changed)
+	_on_mana_changed(pool.mana, pool.max_mana)
+
+
+func _on_mana_changed(current: float, maximum: float) -> void:
+	_mana_fill.size = Vector2((size.x - 2.0) * clampf(current / maximum, 0.0, 1.0), MANA_HEIGHT - 1.0)
 
 
 func _on_health_changed(current: float, maximum: float) -> void:

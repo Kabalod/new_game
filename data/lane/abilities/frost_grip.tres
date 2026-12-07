@@ -18,6 +18,6 @@ script = ExtResource("3_adata")
 display_name = "Ледяная хватка"
 short_name = "Ледяная хватка"
 required_hero_levels = PackedInt32Array(1)
-mana_cost = PackedFloat32Array(0)
+mana_cost = PackedFloat32Array(25)
 cooldown = PackedFloat32Array(8)
 effect = SubResource("Resource_effect")

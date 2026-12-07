@@ -6,7 +6,7 @@
 
 [sub_resource type="Resource" id="Resource_8ok8t"]
 script = ExtResource("1_0ovae")
-damage = PackedFloat32Array(70)
+damage = PackedFloat32Array(140)
 radius = 3.5
 hits_air = true
 wave_scene = ExtResource("2_qmp30")
@@ -16,6 +16,6 @@ script = ExtResource("3_t2rqn")
 display_name = "Огненная вспышка"
 short_name = "Огненная вспышка"
 required_hero_levels = PackedInt32Array(1)
-mana_cost = PackedFloat32Array(0)
-cooldown = PackedFloat32Array(10)
+mana_cost = PackedFloat32Array(70)
+cooldown = PackedFloat32Array(30)
 effect = SubResource("Resource_8ok8t")
