@@ -10,10 +10,9 @@ extends Resource
 @export_range(0.0, 120.0, 0.5) var first_wave_delay: float = 5.0
 
 @export_group("Gold")
+## Later gold comes with every wave (`BuildingData.gold_per_wave` of the castle and of every
+## building) and for kills (`UnitData.gold_reward` of the victim).
 @export_range(0, 100000) var start_gold: int = 250
-## Gold every player gets every `income_interval` seconds.
-@export_range(0, 1000) var income_amount: int = 10
-@export_range(0.5, 60.0, 0.5) var income_interval: float = 2.0
 
 @export_group("Limits")
 ## Buildings per player (the castle doesn't count).

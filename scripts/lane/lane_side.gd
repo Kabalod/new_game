@@ -1,7 +1,8 @@
 class_name LaneSide
 extends Node
 ## One player of the "Битва баз" mode (you or the computer): gold, castle, buildings and troops.
-## Every wave the castle and every building send their troops toward the enemy castle.
+## Every wave the castle and every building bring gold and send their troops toward the
+## enemy castle.
 ## Building and upgrading go through `build` and `upgrade`; they answer with an error text
 ## ("" = done) that the HUD can show.
 
@@ -34,7 +35,6 @@ var color: Color = Color.WHITE
 var _building_scene: PackedScene
 var _buildings_root: Node3D
 var _units_root: Node3D
-var _income_left: float = 0.0
 var _alive_troops: int = 0
 var _running: bool = false
 
@@ -60,23 +60,24 @@ func place_castle(point: Vector3) -> void:
 	castle.died.connect(func() -> void: castle_destroyed.emit())
 
 
-## Starts the gold income.
+## Starts the wave income.
 func start() -> void:
 	_running = true
-	_income_left = rules.income_interval
 
 
 func stop() -> void:
 	_running = false
 
 
-func _process(delta: float) -> void:
-	if not _running:
-		return
-	_income_left -= delta
-	if _income_left <= 0.0:
-		_income_left += rules.income_interval
-		add_gold(rules.income_amount)
+## Gold this side gets with the next wave: the castle plus every standing building.
+func get_wave_income() -> int:
+	if castle == null or castle.is_dead:
+		return 0
+	var income: int = castle.building.gold_per_wave
+	for building: LaneBuilding in buildings:
+		if not building.is_dead:
+			income += building.building.gold_per_wave
+	return income
 
 
 func add_gold(amount: int) -> void:
@@ -182,10 +183,12 @@ func _on_building_died(building: LaneBuilding) -> void:
 
 # --- Waves ------------------------------------------------------------------
 
-## Every building (castle first) sends its troops.
+## Pays the wave income, then every building (castle first) sends its troops.
 func spawn_wave() -> void:
 	if castle == null or castle.is_dead:
 		return
+	if _running:
+		add_gold(get_wave_income())
 	_spawn_from(castle)
 	for building: LaneBuilding in buildings:
 		_spawn_from(building)

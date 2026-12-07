@@ -1,11 +1,14 @@
 class_name BuildingData
 extends Resource
-## A building of the "Битва баз" mode: what it costs, which troops it sends every wave
-## and its upgrades (each upgrade makes its troops stronger and teaches them a skill).
+## A building of the "Битва баз" mode: what it costs, the gold it brings every wave,
+## which troops it sends every wave and its upgrades (each upgrade makes its troops stronger
+## and teaches them a skill).
 
 @export var display_name: String = "Building"
 @export_multiline var description: String = ""
 @export_range(0, 10000) var cost: int = 100
+## Gold its owner gets every wave while the building stands.
+@export_range(0, 1000) var gold_per_wave: int = 0
 ## The building's own health, armor, size (body_radius) and the gold for destroying it.
 @export var stats: UnitData
 

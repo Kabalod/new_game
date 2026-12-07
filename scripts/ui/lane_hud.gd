@@ -123,9 +123,9 @@ func _refresh() -> void:
 	var enemy_text: String = ""
 	if _side.enemy != null:
 		enemy_text = "   |   Враг: %s, построек %d" % [_side.enemy.faction.display_name, _side.enemy.buildings.size()]
-	_top_label.text = "Золото: %d   |   Постройки: %d/%d   |   Войска: %d   |   %s%s" % [
-		_side.gold, _side.buildings.size(), _side.rules.max_buildings, _side.get_alive_troops(),
-		wave_text, enemy_text]
+	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Войска: %d   |   %s%s" % [
+		_side.gold, _side.get_wave_income(), _side.buildings.size(), _side.rules.max_buildings,
+		_side.get_alive_troops(), wave_text, enemy_text]
 	for i: int in _build_buttons.size():
 		var building: BuildingData = _side.faction.buildings[i]
 		_build_buttons[i].text = "%d. %s\n%d золота" % [i + 1, building.display_name, building.cost]
@@ -163,6 +163,8 @@ func _building_info(building: LaneBuilding) -> String:
 	else:
 		lines.append("%s (%s) · улучшений %d/%d" % [data.display_name, owner_text, building.level, data.get_max_level()])
 	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
+	if data.gold_per_wave > 0:
+		lines.append("Доход: +%d золота каждую волну" % data.gold_per_wave)
 	if data.unit_data != null:
 		lines.append("Каждую волну: %s ×%d (+%d%% здоровья, +%d%% урона)" % [data.unit_data.display_name,
 			data.units_per_wave, roundi(building.get_troop_health_bonus() * 100.0),
@@ -193,6 +195,8 @@ func _trooper_info(unit: Unit) -> String:
 
 func _building_tooltip(building: BuildingData) -> String:
 	var text: String = "%s — %d золота\n%s" % [building.display_name, building.cost, building.description]
+	if building.gold_per_wave > 0:
+		text += "\nДоход: +%d золота каждую волну" % building.gold_per_wave
 	if building.unit_data != null:
 		var unit: UnitData = building.unit_data
 		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d)" % [unit.display_name,
