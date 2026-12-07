@@ -22,21 +22,21 @@ geometry_collision_mask = 1
 agent_height = 2.0
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2aigm"]
-size = Vector3(140, 0.2, 60)
+size = Vector3(180, 0.2, 60)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mr0bh"]
 albedo_color = Color(0.36, 0.47, 0.28, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_n70gj"]
 material = SubResource("StandardMaterial3D_mr0bh")
-size = Vector3(140, 0.2, 60)
+size = Vector3(180, 0.2, 60)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rmck6"]
 albedo_color = Color(0.5, 0.42, 0.3, 1)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_yo1tr"]
 material = SubResource("StandardMaterial3D_rmck6")
-size = Vector2(104, 14)
+size = Vector2(144, 14)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aybdq"]
 transparency = 1
@@ -100,31 +100,31 @@ cast_shadow = 0
 mesh = SubResource("PlaneMesh_yo1tr")
 
 [node name="PlayerZone" type="MeshInstance3D" parent="Decor" unique_id=1898176745]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -36, 0.02, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -60, 0.02, 0)
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_1q6ac")
 
 [node name="EnemyZone" type="MeshInstance3D" parent="Decor" unique_id=1453587579]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 36, 0.02, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 60, 0.02, 0)
 cast_shadow = 0
 mesh = SubResource("PlaneMesh_ddiox")
 
 [node name="PlayerCastlePoint" type="Marker3D" parent="." unique_id=191600559]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -80, 0, 0)
 
 [node name="EnemyCastlePoint" type="Marker3D" parent="." unique_id=1341844909]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 56, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 80, 0, 0)
 
 [node name="Units" type="Node3D" parent="." unique_id=1221602330]
 
 [node name="Effects" type="Node3D" parent="." unique_id=1078752024]
 
 [node name="CameraRig" type="Node3D" parent="." unique_id=568961789]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -40, 0, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -66, 0, 0)
 script = ExtResource("4_y3yf8")
 zoom_max = 45.0
 zoom_default = 28.0
-bounds = Rect2(-64, -26, 128, 52)
+bounds = Rect2(-88, -26, 176, 52)
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=888092756]
 current = true

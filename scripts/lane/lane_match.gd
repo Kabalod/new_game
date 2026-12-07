@@ -15,11 +15,11 @@ extends Node3D
 @export var player_castle_point: Marker3D
 @export var enemy_castle_point: Marker3D
 ## Where each side may build (X and Z on the ground).
-@export var player_zone: Rect2 = Rect2(-48.0, -20.0, 24.0, 40.0)
-@export var enemy_zone: Rect2 = Rect2(24.0, -20.0, 24.0, 40.0)
+@export var player_zone: Rect2 = Rect2(-72.0, -20.0, 24.0, 40.0)
+@export var enemy_zone: Rect2 = Rect2(48.0, -20.0, 24.0, 40.0)
 ## Gathering zone of each side at the start of the road: troops pass it, then take the road.
-@export var player_rally: Vector3 = Vector3(-20.0, 0.0, 0.0)
-@export var enemy_rally: Vector3 = Vector3(20.0, 0.0, 0.0)
+@export var player_rally: Vector3 = Vector3(-42.0, 0.0, 0.0)
+@export var enemy_rally: Vector3 = Vector3(42.0, 0.0, 0.0)
 ## Radius of a gathering zone, meters (troops count it as passed inside it).
 @export_range(1.0, 10.0, 0.5) var rally_radius: float = 3.5
 @export_group("Parts")

@@ -7,12 +7,12 @@ extends Node3D
 
 ## Trees grow in these rectangles (X and Z on the ground).
 @export var blocks: Array[Rect2] = [
-	Rect2(-22.0, 7.0, 44.0, 23.0),
-	Rect2(-22.0, -30.0, 44.0, 23.0),
-	Rect2(-70.0, 23.0, 48.0, 7.0),
-	Rect2(-70.0, -30.0, 48.0, 7.0),
-	Rect2(22.0, 23.0, 48.0, 7.0),
-	Rect2(22.0, -30.0, 48.0, 7.0),
+	Rect2(-44.0, 7.0, 88.0, 23.0),
+	Rect2(-44.0, -30.0, 88.0, 23.0),
+	Rect2(-90.0, 23.0, 46.0, 7.0),
+	Rect2(-90.0, -30.0, 46.0, 7.0),
+	Rect2(44.0, 23.0, 46.0, 7.0),
+	Rect2(44.0, -30.0, 46.0, 7.0),
 ]
 ## Meters between neighboring trees (before the random shift).
 @export_range(1.0, 10.0, 0.1) var tree_spacing: float = 2.4
