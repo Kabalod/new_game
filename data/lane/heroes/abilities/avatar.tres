@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="1_data"]
 [ext_resource type="Script" path="res://scripts/abilities/avatar_effect.gd" id="2_effect"]
+[ext_resource type="PackedScene" path="res://scenes/effects/cast_burst.tscn" id="fx_burst"]
 
 [sub_resource type="Resource" id="Resource_effect"]
 script = ExtResource("2_effect")
@@ -13,6 +14,8 @@ duration = PackedFloat32Array(20)
 [resource]
 script = ExtResource("1_data")
 display_name = "Великан"
+cast_animation = &"Cheer"
+cast_effect = ExtResource("fx_burst")
 short_name = "Великан"
 description = "Ультимейт. Герой вырастает: больше здоровья (и сразу лечится на эту величину) и урона."
 icon_color = Color(0.95, 0.8, 0.25, 1)

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="1_data"]
 [ext_resource type="Script" path="res://scripts/abilities/stomp_effect.gd" id="2_effect"]
 [ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="3_wave"]
+[ext_resource type="PackedScene" path="res://scenes/effects/cast_burst.tscn" id="fx_burst"]
 
 [sub_resource type="Resource" id="Resource_effect"]
 script = ExtResource("2_effect")
@@ -13,6 +14,8 @@ wave_scene = ExtResource("3_wave")
 [resource]
 script = ExtResource("1_data")
 display_name = "Сокрушающий удар"
+cast_animation = &"2H_Melee_Attack_Chop"
+cast_effect = ExtResource("fx_burst")
 short_name = "Удар"
 description = "Герой бьёт по земле: волна ранит всех врагов вокруг. Урон магический, броня не защищает."
 icon_color = Color(0.85, 0.55, 0.2, 1)

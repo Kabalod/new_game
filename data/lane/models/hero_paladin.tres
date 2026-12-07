@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitModelData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_model_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/characters/Knight.glb" id="2_scene"]
+
+[resource]
+script = ExtResource("1_script")
+scene = ExtResource("2_scene")
+scale = 0.9
+hidden_parts = PackedStringArray("1H_Sword_Offhand", "1H_Sword", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield")
+anim_idle = &"2H_Melee_Idle"
+anim_attack = &"2H_Melee_Attack_Chop"
+anim_cast = &"Spellcast_Raise"

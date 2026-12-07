@@ -2,10 +2,12 @@
 
 [ext_resource type="PackedScene" path="res://scenes/effects/arrow.tscn" id="1_wpy0s"]
 [ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_gi068"]
+[ext_resource type="Resource" path="res://data/lane/models/spearman.tres" id="m_model"]
 
 [resource]
 script = ExtResource("2_gi068")
 display_name = "Метатель копий"
+model = ExtResource("m_model")
 max_health = 170.0
 body_radius = 0.35
 gold_reward = 2

@@ -31,6 +31,8 @@ var is_castle: bool = false
 var _team_color: Color = Color.WHITE
 var _roof_color: Color = Color.WHITE
 var _pips: Node3D
+## Color variant of the building model (set by LaneSide before adding), see BuildingData.model_name.
+var model_color: String = ""
 var _range_ring: MeshInstance3D
 var _repairing: bool = false
 ## Building work: seconds of builder work left and in all (0 left = built and working).
@@ -68,7 +70,7 @@ func _ready() -> void:
 	_build_visual()
 	var bar: HealthBar = get_node_or_null("HealthBar") as HealthBar
 	if bar != null:
-		bar.height = building.height * (1.0 + ROOF_HEIGHT_SHARE) + 0.8
+		bar.height = get_visual_height() + 0.8
 		bar.fill_color = _team_color.lightened(0.2)
 	super._ready()
 	if building.is_tower:
@@ -360,8 +362,49 @@ func _build_shape() -> void:
 		obstacle.height = building.height + OBSTACLE_DEPTH
 
 
+const MODEL_PATH: String = "res://assets/models/kaykit/buildings/%s/building_%s_%s.gltf"
+
+
+## The model file for this building and side, or "" when there is none.
+func get_model_path() -> String:
+	if building.model_name.is_empty() or model_color.is_empty():
+		return ""
+	var path: String = MODEL_PATH % [model_color, building.model_name, model_color]
+	return path if ResourceLoader.exists(path) else ""
+
+
+## Height of what is drawn (for the health bar).
+func get_visual_height() -> float:
+	return _model_height if _model_height > 0.0 else building.height * (1.0 + ROOF_HEIGHT_SHARE)
+
+
+var _model_height: float = 0.0
+
+
+## A model from the building kit, fit to the building's width; the upgrade pips go in front.
+func _build_model_visual(visual: Node3D, path: String) -> void:
+	var model: Node3D = (load(path) as PackedScene).instantiate()
+	model.name = "Model"
+	var bounds: AABB = UnitModel.local_bounds(model)
+	var width: float = maxf(bounds.size.x, bounds.size.z)
+	var fit: float = data.body_radius * 2.0 * building.model_width / maxf(width, 0.01)
+	model.scale = Vector3.ONE * fit
+	model.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z) * fit
+	visual.add_child(model)
+	_model_height = bounds.size.y * fit
+	_pips = Node3D.new()
+	_pips.name = "Pips"
+	_pips.position = Vector3(0.0, _model_height * 0.5, -data.body_radius * 1.0)
+	visual.add_child(_pips)
+	_update_pips()
+
+
 func _build_visual() -> void:
 	var visual: Node3D = $Visual
+	var model_path: String = get_model_path()
+	if not model_path.is_empty():
+		_build_model_visual(visual, model_path)
+		return
 	var radius: float = data.body_radius
 	var height: float = building.height
 	var walls_material := _material(_team_color.darkened(0.15))

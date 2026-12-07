@@ -91,6 +91,7 @@ stone_cost = 60
 [sub_resource type="Resource" id="Resource_bvy3t"]
 script = ExtResource("1_n6qhq")
 display_name = "Яма огров"
+model_name = "barracks"
 description = "Огры: дорогие, медленные, очень сильные."
 cost = 200
 gold_per_wave = 10
@@ -162,6 +163,7 @@ stone_cost = 50
 [sub_resource type="Resource" id="Resource_6ard7"]
 script = ExtResource("1_n6qhq")
 display_name = "Хижина охотников"
+model_name = "archeryrange"
 description = "Метатели копий: дальний бой."
 cost = 110
 gold_per_wave = 6
@@ -234,6 +236,7 @@ stone_cost = 60
 [sub_resource type="Resource" id="Resource_oxxpi"]
 script = ExtResource("1_n6qhq")
 display_name = "Тотем шаманов"
+model_name = "church"
 description = "Шаманы: магия и лечение."
 cost = 150
 gold_per_wave = 8
@@ -258,6 +261,8 @@ acquire_range = 0.0
 [sub_resource type="Resource" id="Resource_6128l"]
 script = ExtResource("1_n6qhq")
 display_name = "Великий шатёр"
+model_name = "castle"
+model_width = 0.9
 description = "Главное здание. Каждую волну выпускает налётчиков."
 cost = 0
 gold_per_wave = 30
@@ -329,6 +334,7 @@ stone_cost = 60
 [sub_resource type="Resource" id="Resource_lair"]
 script = ExtResource("1_n6qhq")
 display_name = "Логово виверн"
+model_name = "tavern"
 description = "Наездники на вивернах: летают над лесом, бьют и землю, и воздух. Достать их могут только стрелки."
 cost = 230
 gold_per_wave = 12
@@ -399,6 +405,7 @@ stone_cost = 65
 [sub_resource type="Resource" id="Resource_camp"]
 script = ExtResource("1_n6qhq")
 display_name = "Лагерь камнемётов"
+model_name = "home_A"
 description = "Камнемёты: медленные, бьют далеко и по площади, только по земле. В точке попадания урон полный, к краю слабее."
 cost = 250
 gold_per_wave = 12

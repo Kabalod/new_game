@@ -2,10 +2,12 @@
 
 [ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="1_fhncx"]
 [ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_el67p"]
+[ext_resource type="Resource" path="res://data/lane/models/mage.tres" id="m_model"]
 
 [resource]
 script = ExtResource("2_el67p")
 display_name = "Маг"
+model = ExtResource("m_model")
 max_health = 130.0
 body_radius = 0.35
 gold_reward = 2

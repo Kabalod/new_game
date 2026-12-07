@@ -17,6 +17,7 @@ attack_damage = 0.0
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Кузница"
+model_name = "blacksmith"
 description = "Улучшения для классов войск: атака, защита, скорость атаки, здоровье, мана. Действуют на воинов, которые выйдут после улучшения. Одна на игрока."
 cost = 150
 wood_cost = 80

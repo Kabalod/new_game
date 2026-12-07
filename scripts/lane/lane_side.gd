@@ -51,6 +51,8 @@ var research: Dictionary = {}
 var economy_zone: Rect2 = Rect2()
 ## The side's builder (one, can't be hurt, enemies ignore him).
 var builder: Unit = null
+## Which color of the building models this side uses ("blue", "red"…, see LaneRules).
+var model_color: String = ""
 ## Chosen buyer at the castle (see get_shop_buyer).
 var shop_buyer: Unit = null
 ## The side's heroes, one entry per LaneRules.heroes (null = not bought yet, or dead).
@@ -515,6 +517,7 @@ func _spawn_builder() -> void:
 		old_ai.free()
 	unit.data = rules.builder_data
 	unit.team = team
+	unit.set_team_color(color.lightened(0.45))
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body != null:
 		var material := StandardMaterial3D.new()
@@ -626,6 +629,7 @@ func buy_potion(item: ItemData, index: int) -> String:
 
 ## Body in the side's color, nose and blade in the hero's own color.
 func paint_hero(unit: Hero, data: HeroData) -> void:
+	unit.set_team_color(color)
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body != null:
 		var material := StandardMaterial3D.new()
@@ -853,6 +857,7 @@ func nuke(point: Vector3) -> String:
 func _make_building(building: BuildingData, point: Vector3, as_castle: bool) -> LaneBuilding:
 	var instance: LaneBuilding = _building_scene.instantiate()
 	instance.setup(building, team, color, faction.color, as_castle)
+	instance.model_color = model_color
 	_buildings_root.add_child(instance, true)
 	instance.global_position = point
 	# The door (front, −Z) looks at the enemy.
@@ -941,6 +946,7 @@ func _spawn_trooper(building: LaneBuilding) -> void:
 
 ## Team color on the body, so both armies are easy to tell apart.
 func _paint(unit: Unit) -> void:
+	unit.set_team_color(color)
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body == null:
 		return

@@ -91,6 +91,7 @@ stone_cost = 50
 [sub_resource type="Resource" id="Resource_pkscv"]
 script = ExtResource("1_opnv3")
 display_name = "Казарма"
+model_name = "barracks"
 description = "Крепкие мечники ближнего боя."
 gold_per_wave = 5
 stats = SubResource("Resource_nf5jb")
@@ -160,6 +161,7 @@ stone_cost = 50
 [sub_resource type="Resource" id="Resource_sq1qq"]
 script = ExtResource("1_opnv3")
 display_name = "Стрельбище"
+model_name = "archeryrange"
 description = "Лучники: бьют издалека, но хрупкие."
 cost = 120
 gold_per_wave = 6
@@ -232,6 +234,7 @@ stone_cost = 60
 [sub_resource type="Resource" id="Resource_0phsw"]
 script = ExtResource("1_opnv3")
 display_name = "Башня магов"
+model_name = "church"
 description = "Маги: магический урон, броня от него не спасает."
 cost = 160
 gold_per_wave = 8
@@ -256,6 +259,8 @@ acquire_range = 0.0
 [sub_resource type="Resource" id="Resource_mqj4a"]
 script = ExtResource("1_opnv3")
 display_name = "Цитадель"
+model_name = "castle"
+model_width = 0.9
 description = "Главное здание. Каждую волну выпускает ополченцев."
 cost = 0
 gold_per_wave = 30
@@ -328,6 +333,7 @@ stone_cost = 60
 [sub_resource type="Resource" id="Resource_nest"]
 script = ExtResource("1_opnv3")
 display_name = "Гнездо грифонов"
+model_name = "tavern"
 description = "Грифоны-стрелки: летают над лесом, бьют и землю, и воздух. Достать их могут только стрелки."
 cost = 220
 gold_per_wave = 11
@@ -398,6 +404,7 @@ stone_cost = 65
 [sub_resource type="Resource" id="Resource_works"]
 script = ExtResource("1_opnv3")
 display_name = "Мастерская"
+model_name = "home_A"
 description = "Катапульты: медленные, бьют далеко и по площади, только по земле. В точке попадания урон полный, к краю слабее."
 cost = 240
 gold_per_wave = 12

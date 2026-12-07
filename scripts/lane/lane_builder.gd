@@ -183,6 +183,9 @@ func _go_to(point: Vector3) -> void:
 
 
 func _set_swing(amount: float) -> void:
+	if _unit.model != null:
+		_unit.model.working = amount > 0.0
+		return
 	var visual: Node3D = _unit.get_node_or_null("Visual") as Node3D
 	if visual != null:
 		visual.position.y = amount * SWING_SIZE

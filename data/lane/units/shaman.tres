@@ -2,10 +2,12 @@
 
 [ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="1_8mo3s"]
 [ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_1aask"]
+[ext_resource type="Resource" path="res://data/lane/models/shaman.tres" id="m_model"]
 
 [resource]
 script = ExtResource("2_1aask")
 display_name = "Шаман"
+model = ExtResource("m_model")
 max_health = 140.0
 body_radius = 0.35
 gold_reward = 2

@@ -341,8 +341,14 @@ func cast_ability(index: int) -> bool:
 	# A cast interrupts a swing in progress but keeps the current order.
 	_cancel_attack()
 	break_stealth()
+	play_cast_animation(ability.cast_animation)
 	if ability.effect != null:
 		ability.effect.apply(self, ability_level)
+	if ability.cast_effect != null:
+		var burst: Node3D = ability.cast_effect.instantiate()
+		burst.set("color", ability.icon_color)
+		get_parent().add_child(burst)
+		burst.global_position = global_position
 	ability_cast.emit(index)
 	abilities_changed.emit()
 	return true

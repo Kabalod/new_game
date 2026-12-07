@@ -44,6 +44,7 @@ stone_per_wave = 8
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Каменоломня"
+model_name = "mine"
 description = "Добывает камень каждую волну. Строится за замком."
 cost = 90
 wood_cost = 40

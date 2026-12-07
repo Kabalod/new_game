@@ -171,6 +171,7 @@ func _make_side(side_name: String, team: Unit.Team, faction: FactionData, color:
 	var side := LaneSide.new()
 	side.name = side_name
 	side.setup(team, faction, rules, color, zone, direction, building_scene, buildings_root, units_root)
+	side.model_color = rules.player_model_color if team == Unit.Team.PLAYER else rules.enemy_model_color
 	side.rally_point = rally
 	side.rally_radius = rally_radius
 	side.tower_lines = tower_lines

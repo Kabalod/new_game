@@ -39,5 +39,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if pool != null:
 		pool.spend(cost)
+	_unit.play_cast_animation(ability.cast_animation)
 	ability.effect.apply(_unit, ability_level)
 	_cooldown_left = ability.get_cooldown(ability_level)

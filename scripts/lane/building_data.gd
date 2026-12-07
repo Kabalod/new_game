@@ -52,6 +52,11 @@ enum Prop { NONE, FIELD, LOGS, STONES, ANVIL, COINS }
 @export_range(1.0, 10.0, 0.1) var height: float = 2.4
 ## Towers: color of the top piece, so tower kinds are easy to tell apart.
 @export var accent_color: Color = Color(1.0, 1.0, 1.0)
+## Model from assets/models/kaykit/buildings/<side color>/building_<model_name>_<color>.gltf
+## (for example "barracks"); empty = the simple shapes.
+@export var model_name: String = ""
+## Width of the model as a share of the building's diameter.
+@export_range(0.3, 3.0, 0.05) var model_width: float = 1.15
 ## Economy buildings: the roof takes `accent_color` and this decoration stands next to it.
 @export var prop: Prop = Prop.NONE
 

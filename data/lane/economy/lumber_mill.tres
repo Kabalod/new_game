@@ -44,6 +44,7 @@ wood_per_wave = 10
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Лесопилка"
+model_name = "lumbermill"
 description = "Добывает дерево каждую волну. Строится за замком."
 cost = 80
 wood_cost = 0

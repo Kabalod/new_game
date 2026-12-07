@@ -1,10 +1,12 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
 [ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_bldr"]
+[ext_resource type="Resource" path="res://data/lane/models/builder.tres" id="m_model"]
 
 [resource]
 script = ExtResource("1_bldr")
 display_name = "Строитель"
+model = ExtResource("m_model")
 max_health = 220.0
 body_radius = 0.4
 gold_reward = 5

@@ -108,6 +108,24 @@ var _mover: UnitMover
 var _look: UnitLook
 
 
+## The 3D model with animations (UnitData.model), or null for the simple shapes.
+var model: UnitModel = null
+var _ring_color: Color = Color(0, 0, 0, 0)
+
+
+## The side's color: a ring under the feet of a unit with a model (call before or after adding).
+func set_team_color(color: Color) -> void:
+	_ring_color = color
+	if model != null:
+		model.set_team_color(color)
+
+
+## A cast animation (heroes and troops that cast); `animation` empty = the model's own.
+func play_cast_animation(animation: StringName = &"") -> void:
+	if model != null:
+		model.play_cast(animation)
+
+
 func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
 	if is_flying():
@@ -115,6 +133,9 @@ func _ready() -> void:
 	_alive_collision_layer = collision_layer
 	add_to_group(GROUP)
 	_mover = UnitMover.new(self, $NavigationAgent3D as NavigationAgent3D)
+	model = UnitModel.attach(self)
+	if model != null and _ring_color.a > 0.0:
+		model.set_team_color(_ring_color)
 	_look = UnitLook.new(self)
 	health = get_max_health()
 	health_changed.emit(health, get_max_health())
@@ -508,6 +529,8 @@ func _is_valid_target(target: Variant) -> bool:
 func _physics_process(delta: float) -> void:
 	if is_dead:
 		return
+	if model != null:
+		model.update(delta)
 	_cooldown_left = maxf(0.0, _cooldown_left - delta)
 	_look.update(delta)
 	_update_buffs(delta)
@@ -682,6 +705,11 @@ func _set_attack_phase(phase: AttackPhase, duration: float) -> void:
 	_phase_time_left = duration
 	if phase != AttackPhase.WINDUP:
 		_look.set_windup_scale(1.0)
+	if model != null:
+		if phase == AttackPhase.WINDUP:
+			model.play_attack((data.attack_point + data.attack_backswing) / get_attack_speed())
+		elif phase == AttackPhase.NONE and duration <= 0.0:
+			model.stop_action()
 	attack_phase_changed.emit(phase)
 
 
@@ -775,6 +803,8 @@ func revive(point: Vector3) -> void:
 	_set_attack_phase(AttackPhase.NONE, 0.0)
 	_set_order(Order.STOP)
 	health = get_max_health()
+	if model != null:
+		model.reset()
 	_look.refresh()
 	health_changed.emit(health, get_max_health())
 	revived.emit()

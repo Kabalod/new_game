@@ -17,6 +17,9 @@ func make_icon(building: BuildingData, side: LaneSide) -> Texture2D:
 
 ## Portrait of hero number `index` of `side` (in its colors).
 func make_hero_icon(side: LaneSide, index: int) -> Texture2D:
+	var hero_data: HeroData = side.rules.heroes[index]
+	if hero_data.model != null and hero_data.model.scene != null:
+		return _render(UnitModel.make_static(hero_data.model))
 	var hero: Hero = side.rules.hero_scene.instantiate()
 	side.paint_hero(hero, side.rules.heroes[index])
 	var visual: Node3D = hero.get_node_or_null("Visual") as Node3D
@@ -62,9 +65,12 @@ func _make_model(building: BuildingData, side: LaneSide) -> Node3D:
 	if building.unit_scene == null or building.is_tower:
 		var instance: LaneBuilding = BUILDING_SCENE.instantiate()
 		instance.setup(building, side.team, side.color, side.faction.color)
+		instance.model_color = side.model_color
 		var preview: Node3D = instance.make_preview()
 		instance.free()
 		return preview
+	if building.unit_data != null and building.unit_data.model != null and building.unit_data.model.scene != null:
+		return UnitModel.make_static(building.unit_data.model)
 	var unit: Node = building.unit_scene.instantiate()
 	var visual: Node3D = unit.get_node_or_null("Visual") as Node3D
 	if visual != null:
@@ -81,18 +87,5 @@ func _make_model(building: BuildingData, side: LaneSide) -> Node3D:
 
 ## Box around every mesh of `model`, in the model's own space (it is not in a scene yet).
 func _bounds(model: Node3D) -> AABB:
-	var result := AABB()
-	var first: bool = true
-	for node: Node in model.find_children("*", "VisualInstance3D", true, false):
-		var instance := node as VisualInstance3D
-		var to_model: Transform3D = Transform3D.IDENTITY
-		var walker: Node = instance
-		while walker != model and walker is Node3D:
-			to_model = (walker as Node3D).transform * to_model
-			walker = walker.get_parent()
-		var box: AABB = to_model * instance.get_aabb()
-		result = box if first else result.merge(box)
-		first = false
-	if first:
-		return AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
-	return result
+	return UnitModel.local_bounds(model)
+

@@ -8,10 +8,12 @@
 [ext_resource type="Resource" path="res://data/lane/heroes/abilities/invisibility.tres" id="a2"]
 [ext_resource type="Resource" path="res://data/lane/heroes/abilities/fire_rain.tres" id="a3"]
 [ext_resource type="Resource" path="res://data/lane/heroes/abilities/attribute_bonus.tres" id="a4"]
+[ext_resource type="Resource" path="res://data/lane/models/hero_sorcerer.tres" id="m_model"]
 
 [resource]
 script = ExtResource("1_hero")
 display_name = "Чародей"
+model = ExtResource("m_model")
 max_health = 150.0
 body_radius = 0.4
 armor = 0.0

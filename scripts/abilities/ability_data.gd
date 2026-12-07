@@ -15,6 +15,10 @@ extends Resource
 ## Seconds.
 @export var cooldown: PackedFloat32Array = PackedFloat32Array([10.0])
 @export var effect: AbilityEffect
+## The hero's (or trooper's) animation while casting; empty = its model's own cast animation.
+@export var cast_animation: StringName = &""
+## A short burst shown at the caster (gets `color` = icon_color), may be empty.
+@export var cast_effect: PackedScene
 ## Passive: can't be cast; every level adds this much to all three attributes of the hero.
 @export_range(0, 100) var passive_all_attributes: int = 0
 

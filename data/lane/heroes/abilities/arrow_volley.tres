@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/abilities/blast_effect.gd" id="1_blast"]
 [ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_ring"]
 [ext_resource type="Script" path="res://scripts/abilities/ability_data.gd" id="3_adata"]
+[ext_resource type="PackedScene" path="res://scenes/effects/cast_burst.tscn" id="fx_burst"]
 
 [sub_resource type="Resource" id="Resource_effect"]
 script = ExtResource("1_blast")
@@ -14,6 +15,8 @@ blast_scene = ExtResource("2_ring")
 [resource]
 script = ExtResource("3_adata")
 display_name = "Град стрел"
+cast_animation = &"1H_Ranged_Shooting"
+cast_effect = ExtResource("fx_burst")
 short_name = "Град"
 description = "Стрелы на ближайшего врага (до 10 м): урон всем врагам вокруг цели."
 required_hero_levels = PackedInt32Array(1, 3, 5, 7)

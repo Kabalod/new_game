@@ -76,6 +76,7 @@ stone_cost = 45
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Магическая башня"
+model_name = "tower_B"
 description = "Магические снаряды (без учёта брони) по земле и по воздуху. Улучшения дают заклинания."
 cost = 160
 is_tower = true

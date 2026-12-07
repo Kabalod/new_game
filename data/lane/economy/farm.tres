@@ -44,6 +44,7 @@ food_per_wave = 9
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Ферма"
+model_name = "windmill"
 description = "Поле, на котором добывают пищу: каждый воин при выходе съедает еду. Строится за замком."
 cost = 80
 wood_cost = 40

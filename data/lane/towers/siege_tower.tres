@@ -73,6 +73,7 @@ stone_cost = 45
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Осадная башня"
+model_name = "tower_catapult"
 description = "Медленно бьёт по площади, только по наземным. В точке попадания урон полный, к краю слабее."
 cost = 170
 is_tower = true

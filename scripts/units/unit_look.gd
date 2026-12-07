@@ -14,6 +14,8 @@ var _unit: Unit
 ## Everything the unit looks like; scaled for windup, buffs and death.
 var _visual: Node3D
 var _body: MeshInstance3D
+## Parts of a model (when there is no single "Body").
+var _parts: Array[MeshInstance3D] = []
 var _highlighted: bool = false
 var _flash_left: float = 0.0
 
@@ -25,13 +27,19 @@ func _init(unit: Unit) -> void:
 	_unit = unit
 	_visual = unit.get_node_or_null("Visual") as Node3D
 	_body = unit.get_node_or_null("Visual/Body") as MeshInstance3D
+	if _body == null and _visual != null:
+		# A model: every part of it lights up (selection) and flashes (hits).
+		for node: Node in _visual.find_children("*", "MeshInstance3D", true, false):
+			if node.name != "TeamRing":
+				_parts.append(node as MeshInstance3D)
 
 
 ## Applies size and see-through from the unit's buffs and the windup.
 func refresh() -> void:
 	if _visual == null:
 		return
-	_visual.scale = Vector3.ONE * _unit.get_visual_scale() * windup_scale
+	# A model shows the windup with its attack animation instead of swelling.
+	_visual.scale = Vector3.ONE * _unit.get_visual_scale() * (windup_scale if _unit.model == null else 1.0)
 	var alpha_cut: float = 0.6 if _unit.is_invisible() else 0.0
 	for child: Node in _visual.find_children("*", "GeometryInstance3D", true, false):
 		(child as GeometryInstance3D).transparency = alpha_cut
@@ -68,6 +76,9 @@ func play_death(then_free: bool) -> void:
 	windup_scale = 1.0
 	refresh()
 	var tween: Tween = _unit.create_tween()
+	var lie_time: float = _unit.model.play_death() if _unit.model != null else 0.0
+	if lie_time > 0.0:
+		tween.tween_interval(lie_time + 0.6)
 	if _visual != null:
 		tween.tween_property(_visual, "scale", _visual.scale * Vector3(1.3, 0.05, 1.3), DEATH_SHRINK_TIME)
 	else:
@@ -77,14 +88,16 @@ func play_death(then_free: bool) -> void:
 
 
 func _update_overlay() -> void:
-	if _body == null:
-		return
+	var overlay: Material = null
 	if _flash_left > 0.0:
-		_body.material_overlay = _flash_material
+		overlay = _flash_material
 	elif _highlighted:
-		_body.material_overlay = _highlight_material
-	else:
-		_body.material_overlay = null
+		overlay = _highlight_material
+	if _body != null:
+		_body.material_overlay = overlay
+	for part: MeshInstance3D in _parts:
+		if is_instance_valid(part):
+			part.material_overlay = overlay
 
 
 static func _make_overlay(color: Color) -> StandardMaterial3D:

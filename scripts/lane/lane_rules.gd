@@ -104,6 +104,9 @@ extends Resource
 @export_group("Sides")
 @export var player_color: Color = Color(0.25, 0.45, 0.95)
 @export var enemy_color: Color = Color(0.9, 0.25, 0.2)
+## Color variant of the building models (assets/models/kaykit/buildings/<color>/) for each side.
+@export var player_model_color: String = "blue"
+@export var enemy_model_color: String = "red"
 ## Factions to choose from at the start (the computer takes another one).
 @export var factions: Array[FactionData] = []
 

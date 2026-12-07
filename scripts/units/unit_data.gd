@@ -18,6 +18,9 @@ extends Resource
 ## Lives the player loses when this enemy reaches the base.
 @export_range(0, 100) var lives_cost: int = 1
 
+## 3D model with animations; empty = the simple shapes of the unit's scene.
+@export var model: UnitModelData
+
 @export_group("Movement")
 ## Movement speed in meters per second.
 @export_range(0.5, 20.0, 0.1) var move_speed: float = 5.0

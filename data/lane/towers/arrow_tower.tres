@@ -72,6 +72,7 @@ stone_cost = 40
 [resource]
 script = ExtResource("1_bdata")
 display_name = "Стрелковая башня"
+model_name = "tower_A"
 description = "Быстро стреляет по ближайшему врагу, бьёт и наземных, и летающих."
 cost = 140
 is_tower = true

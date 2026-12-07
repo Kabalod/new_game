@@ -1,10 +1,12 @@
 [gd_resource type="Resource" script_class="UnitData" format=3]
 
 [ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_ttide"]
+[ext_resource type="Resource" path="res://data/lane/models/ogre.tres" id="m_model"]
 
 [resource]
 script = ExtResource("1_ttide")
 display_name = "Огр"
+model = ExtResource("m_model")
 max_health = 420.0
 body_radius = 0.9
 armor = 3.0

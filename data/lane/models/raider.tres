@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitModelData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_model_data.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/characters/Skeleton_Minion.glb" id="2_scene"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/skeleton_items/Skeleton_Blade.gltf" id="3_right"]
+[ext_resource type="PackedScene" path="res://assets/models/kaykit/skeleton_items/Skeleton_Shield_Small_A.gltf" id="4_left"]
+
+[resource]
+script = ExtResource("1_script")
+scene = ExtResource("2_scene")
+scale = 0.8
+right_hand = ExtResource("3_right")
+left_hand = ExtResource("4_left")
+anim_attack = &"1H_Melee_Attack_Slice_Diagonal"
