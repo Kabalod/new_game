@@ -6,9 +6,14 @@ extends Node3D
 ## The space between the forest blocks is the road.
 
 ## Trees grow in these rectangles (X and Z on the ground).
+## Near each base the forest steps back from the road (x 30..44, |z| 7..10): the tower lines.
 @export var blocks: Array[Rect2] = [
-	Rect2(-44.0, 7.0, 88.0, 23.0),
-	Rect2(-44.0, -30.0, 88.0, 23.0),
+	Rect2(-30.0, 7.0, 60.0, 23.0),
+	Rect2(-30.0, -30.0, 60.0, 23.0),
+	Rect2(-44.0, 10.0, 14.0, 20.0),
+	Rect2(-44.0, -30.0, 14.0, 20.0),
+	Rect2(30.0, 10.0, 14.0, 20.0),
+	Rect2(30.0, -30.0, 14.0, 20.0),
 	Rect2(-90.0, 23.0, 46.0, 7.0),
 	Rect2(-90.0, -30.0, 46.0, 7.0),
 	Rect2(44.0, 23.0, 46.0, 7.0),

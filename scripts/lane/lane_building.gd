@@ -68,6 +68,15 @@ func apply_upgrade() -> void:
 	stats_changed.emit()
 
 
+## The looks of a building that is not in the scene (for build icons). Call on a fresh instance
+## after `setup`, instead of adding it to the scene; free the instance afterwards.
+func make_preview() -> Node3D:
+	_build_visual()
+	var visual: Node3D = $Visual
+	remove_child(visual)
+	return visual
+
+
 ## Towers: how far from the tower's center an enemy's edge may be to get shot.
 func get_attack_reach() -> float:
 	return data.body_radius + data.attack_range

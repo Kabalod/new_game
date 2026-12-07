@@ -20,19 +20,19 @@ gold_reward = 20
 move_speed = 0.5
 turn_speed = 720.0
 attack_damage = 18.0
-attack_range = 8.0
+attack_range = 9.0
 attack_cooldown = 1.4
 attack_point = 0.3
 attack_backswing = 0.2
 projectile_speed = 14.0
 attack_is_magic = true
-acquire_range = 8.0
+acquire_range = 9.0
 projectile_scene = ExtResource("7_proj")
 
 [sub_resource type="Resource" id="Resource_skill1"]
 script = ExtResource("6_cast")
 ability = ExtResource("8_fire")
-trigger_range = 8.0
+trigger_range = 9.0
 display_name = "Огненный шар"
 
 [sub_resource type="Resource" id="Resource_up1"]
@@ -45,7 +45,7 @@ skill = SubResource("Resource_skill1")
 [sub_resource type="Resource" id="Resource_skill2"]
 script = ExtResource("6_cast")
 ability = ExtResource("9_frost")
-trigger_range = 8.0
+trigger_range = 9.0
 display_name = "Ледяная хватка"
 
 [sub_resource type="Resource" id="Resource_up2"]

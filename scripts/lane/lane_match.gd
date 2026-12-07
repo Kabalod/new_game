@@ -22,9 +22,10 @@ extends Node3D
 @export var enemy_rally: Vector3 = Vector3(42.0, 0.0, 0.0)
 ## Radius of a gathering zone, meters (troops count it as passed inside it).
 @export_range(1.0, 10.0, 0.5) var rally_radius: float = 3.5
-## Tower lines: strips along the forest edge facing each base, north and south of the road.
-@export var player_tower_lines: Array[Rect2] = [Rect2(-48.0, 7.0, 4.0, 16.0), Rect2(-48.0, -23.0, 4.0, 16.0)]
-@export var enemy_tower_lines: Array[Rect2] = [Rect2(44.0, 7.0, 4.0, 16.0), Rect2(44.0, -23.0, 4.0, 16.0)]
+## Tower lines: strips along both sides of the road at its start, where the forest steps back
+## (see LaneForest.blocks), so every tower spot is right at the roadside.
+@export var player_tower_lines: Array[Rect2] = [Rect2(-44.0, 7.0, 14.0, 3.0), Rect2(-44.0, -10.0, 14.0, 3.0)]
+@export var enemy_tower_lines: Array[Rect2] = [Rect2(30.0, 7.0, 14.0, 3.0), Rect2(30.0, -10.0, 14.0, 3.0)]
 @export_group("Parts")
 @export var controller: LaneController
 @export var hud: LaneHud

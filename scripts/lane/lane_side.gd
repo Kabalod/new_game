@@ -130,15 +130,19 @@ func get_build_spots(building: BuildingData) -> Array[Vector3]:
 	return get_tower_spots() if building.is_tower else get_grid_spots()
 
 
-## Spots along the middle of every tower line, `LaneRules.tower_spot_step` apart.
+## Spots along the middle of every tower line (along its long side), `LaneRules.tower_spot_step` apart.
 func get_tower_spots() -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	var step: float = rules.tower_spot_step
 	for line: Rect2 in tower_lines:
-		var x: float = line.get_center().x
-		var count: int = floori(line.size.y / step)
+		var center: Vector2 = line.get_center()
+		var along_x: bool = line.size.x >= line.size.y
+		var length: float = line.size.x if along_x else line.size.y
+		var count: int = floori(length / step)
+		var start: float = (line.position.x if along_x else line.position.y) + (length - count * step) * 0.5
 		for i: int in count:
-			spots.append(Vector3(x, 0.0, line.position.y + (i + 0.5) * step))
+			var at: float = start + (i + 0.5) * step
+			spots.append(Vector3(at, 0.0, center.y) if along_x else Vector3(center.x, 0.0, at))
 	return spots
 
 

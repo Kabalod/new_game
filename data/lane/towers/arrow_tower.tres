@@ -18,12 +18,12 @@ gold_reward = 20
 move_speed = 0.5
 turn_speed = 720.0
 attack_damage = 12.0
-attack_range = 8.0
+attack_range = 9.0
 attack_cooldown = 0.7
 attack_point = 0.15
 attack_backswing = 0.1
 projectile_speed = 22.0
-acquire_range = 8.0
+acquire_range = 9.0
 projectile_scene = ExtResource("7_proj")
 
 [sub_resource type="Resource" id="Resource_skill1"]

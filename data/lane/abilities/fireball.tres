@@ -8,7 +8,7 @@
 script = ExtResource("1_blast")
 damage = PackedFloat32Array(70)
 radius = 2.5
-cast_range = 8.0
+cast_range = 9.0
 blast_scene = ExtResource("2_ring")
 
 [resource]

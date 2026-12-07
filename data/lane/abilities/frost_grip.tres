@@ -10,7 +10,7 @@ damage = PackedFloat32Array(25)
 radius = 3.0
 slow = 0.4
 slow_time = 3.0
-cast_range = 8.0
+cast_range = 9.0
 blast_scene = ExtResource("2_ring")
 
 [resource]

@@ -1,7 +1,8 @@
 class_name LaneHud
 extends CanvasLayer
 ## Screen of the "Битва баз" mode, built in code:
-## top bar (gold, buildings, next wave), build buttons, info about the selected building
+## top bar (gold, buildings), big wave timer in the middle at the top, build icons (picture and
+## price; the description shows on mouse-over), info about the selected building
 ## or trooper with the upgrade button, faction choice at the start, win/lose screen.
 ## It only shows things and reports button presses with signals; LaneMatch does the rest.
 
@@ -15,6 +16,8 @@ signal menu_pressed
 const REFRESH_TIME: float = 0.2
 const MESSAGE_TIME: float = 2.5
 const FONT_SIZE: int = 16
+const BUILD_ICON_SIZE: Vector2 = Vector2(72, 72)
+const INFO_MIN_WIDTH: float = 380.0
 
 var _side: LaneSide
 var _selected: Unit = null
@@ -24,6 +27,8 @@ var _refresh_left: float = 0.0
 var _message_left: float = 0.0
 
 var _top_label: Label
+var _wave_label: Label
+var _icons: BuildIcons
 var _message_label: Label
 var _bottom: Control
 var _build_row: HBoxContainer
@@ -38,6 +43,9 @@ var _end_label: Label
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_icons = BuildIcons.new()
+	_icons.name = "BuildIcons"
+	add_child(_icons)
 	_build_top_bar()
 	_build_bottom()
 	_build_choice_overlay()
@@ -71,9 +79,14 @@ func set_player_side(side: LaneSide) -> void:
 	var list: Array[BuildingData] = side.faction.get_build_list()
 	for i: int in list.size():
 		var building: BuildingData = list[i]
-		var button := _make_button("")
-		button.custom_minimum_size = Vector2(130, 64)
-		button.tooltip_text = _building_tooltip(building)
+		var button := _make_button("%d" % building.cost)
+		button.icon = _icons.make_icon(building, side)
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.custom_minimum_size = BUILD_ICON_SIZE + Vector2(0, 24)
+		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+		button.tooltip_text = "Клавиша %d\n%s" % [i + 1, _building_tooltip(building)]
 		button.pressed.connect(func() -> void: build_pressed.emit(i))
 		_build_row.add_child(button)
 		_build_buttons.append(button)
@@ -119,18 +132,17 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	if _side == null:
 		return
-	var wave_text: String = "Первая волна через %d с" % ceili(_wave_time_left) if _wave_number == 0 \
-		else "Волна %d · следующая через %d с" % [_wave_number, ceili(_wave_time_left)]
+	_wave_label.text = "%s через %d" % ["Первая волна" if _wave_number == 0 else "Волна %d" % (_wave_number + 1),
+		ceili(_wave_time_left)]
 	var enemy_text: String = ""
 	if _side.enemy != null:
-		enemy_text = "   |   Враг: %s, построек %d" % [_side.enemy.faction.display_name, _side.enemy.buildings.size()]
-	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Башни: %d/%d   |   Войска: %d   |   %s%s" % [
+		enemy_text = "   |   Враг: %s" % _side.enemy.faction.display_name
+	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Башни: %d/%d   |   Войска: %d%s" % [
 		_side.gold, _side.get_wave_income(), _side.get_building_count(), _side.rules.max_buildings,
-		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(), wave_text, enemy_text]
+		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(), enemy_text]
 	var list: Array[BuildingData] = _side.faction.get_build_list()
 	for i: int in _build_buttons.size():
 		var building: BuildingData = list[i]
-		_build_buttons[i].text = "%d. %s\n%d золота" % [i + 1, building.display_name, building.cost]
 		_build_buttons[i].modulate = Color.WHITE if _side.gold >= building.cost else Color(1, 1, 1, 0.5)
 	_refresh_info()
 
@@ -138,7 +150,7 @@ func _refresh() -> void:
 func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
-		_info_label.text = "Клавиши 1–%d или кнопки слева: построить.\nЛКМ по зданию: выбрать, U: улучшить.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЛКМ по зданию: выбрать, U: улучшить.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% _build_buttons.size()
 		_upgrade_button.visible = false
 		return
@@ -250,9 +262,19 @@ func _build_top_bar() -> void:
 	_top_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	_top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(_top_label)
+	_wave_label = Label.new()
+	_wave_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_wave_label.offset_top = 36.0
+	_wave_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wave_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wave_label.add_theme_font_size_override("font_size", 30)
+	_wave_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_wave_label.add_theme_constant_override("outline_size", 8)
+	add_child(_wave_label)
 	_message_label = Label.new()
 	_message_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_message_label.position.y = 44.0
+	_message_label.offset_top = 80.0
 	_message_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_message_label.add_theme_font_size_override("font_size", 20)
 	_message_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
@@ -263,9 +285,12 @@ func _build_top_bar() -> void:
 
 
 func _build_bottom() -> void:
+	# Anchored to the bottom and growing up: the panel is as tall as its content needs.
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	row.offset_top = -170.0
+	row.offset_top = 0.0
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 6)
 	add_child(row)
 	_bottom = row
@@ -278,9 +303,11 @@ func _build_bottom() -> void:
 	title.add_theme_font_size_override("font_size", FONT_SIZE)
 	build_column.add_child(title)
 	_build_row = HBoxContainer.new()
+	_build_row.add_theme_constant_override("separation", 4)
 	build_column.add_child(_build_row)
 	var info_panel := PanelContainer.new()
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_panel.custom_minimum_size.x = INFO_MIN_WIDTH
 	row.add_child(info_panel)
 	var info_column := VBoxContainer.new()
 	info_panel.add_child(info_column)
