@@ -7,11 +7,14 @@ extends Resource
 @export var display_name: String = "Building"
 @export_multiline var description: String = ""
 @export_range(0, 10000) var cost: int = 100
-## Gold its owner gets every wave while the building stands.
+## Gold its owner gets every wave while the building stands (upgrades add their own).
 @export_range(0, 1000) var gold_per_wave: int = 0
 ## Defense tower: stands on the tower line at the forest edge, shoots by itself (its attack is in
 ## `stats`), sends no troops; its upgrades make the tower itself stronger.
 @export var is_tower: bool = false
+## Towers: a tower with no health left falls asleep (can't be hit, doesn't shoot) and repairs
+## itself in this many seconds, then wakes up at the same level.
+@export_range(1.0, 300.0, 1.0) var repair_time: float = 25.0
 ## The building's own health, armor, size (body_radius) and the gold for destroying it.
 @export var stats: UnitData
 

@@ -44,7 +44,7 @@ func _affordable_upgrades() -> Array[LaneBuilding]:
 	var result: Array[LaneBuilding] = []
 	for building: LaneBuilding in _side.buildings:
 		var next: BuildingUpgrade = building.get_next_upgrade()
-		if next != null and next.cost <= _side.gold:
+		if building.can_upgrade() and next.cost <= _side.gold:
 			result.append(building)
 	return result
 

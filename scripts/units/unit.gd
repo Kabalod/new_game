@@ -226,6 +226,11 @@ func take_damage(amount: float, source: Unit = null, ignore_armor: bool = false)
 			source.killed_unit.emit(self)
 
 
+## True if the health bar stays on screen while the unit is dead (a repairing tower).
+func shows_health_when_dead() -> bool:
+	return false
+
+
 ## Restores health, not above the maximum.
 func heal(amount: float) -> void:
 	if is_dead or amount <= 0.0:

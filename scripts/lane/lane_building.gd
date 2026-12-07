@@ -6,6 +6,9 @@ extends Unit
 ## The looks (walls, roof, upgrade marks) are made in code from the building's size.
 
 signal upgraded(level: int)
+## A tower fell asleep (no health left) / woke up after the repair.
+signal fell_asleep
+signal woke_up
 
 const ROOF_HEIGHT_SHARE: float = 0.55
 const PIP_SIZE: float = 0.35
@@ -13,6 +16,9 @@ const OBSTACLE_DEPTH: float = 0.5
 ## Width of the attack range ring, meters.
 const RANGE_RING_WIDTH: float = 0.15
 const RANGE_RING_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
+## A sleeping tower: squat and see-through.
+const SLEEP_SCALE: Vector3 = Vector3(0.9, 0.35, 0.9)
+const SLEEP_TRANSPARENCY: float = 0.5
 
 ## What this building is. Set by `setup` before it enters the scene.
 var building: BuildingData
@@ -24,6 +30,7 @@ var _team_color: Color = Color.WHITE
 var _roof_color: Color = Color.WHITE
 var _pips: Node3D
 var _range_ring: MeshInstance3D
+var _repairing: bool = false
 
 
 ## Call before adding to the scene.
@@ -35,6 +42,8 @@ func setup(building_data: BuildingData, side_team: Unit.Team, team_color: Color,
 	is_castle = castle
 	_team_color = team_color
 	_roof_color = roof_color
+	# A tower is not removed when it falls: it sleeps and repairs itself.
+	free_on_death = not building_data.is_tower
 
 
 func _ready() -> void:
@@ -46,6 +55,68 @@ func _ready() -> void:
 		bar.height = building.height * (1.0 + ROOF_HEIGHT_SHARE) + 0.8
 		bar.fill_color = _team_color.lightened(0.2)
 	super._ready()
+	if building.is_tower:
+		died.connect(_fall_asleep)
+
+
+func _process(delta: float) -> void:
+	if not _repairing:
+		return
+	var maximum: float = get_max_health()
+	health = minf(maximum, health + maximum / building.repair_time * delta)
+	health_changed.emit(health, maximum)
+	if health >= maximum:
+		_wake_up()
+
+
+## A tower that is asleep and repairing itself (it stays in its side's list and spot).
+func is_repairing() -> bool:
+	return _repairing
+
+
+func shows_health_when_dead() -> bool:
+	return _repairing
+
+
+## Gold this building adds every wave: its own and that of every upgrade done.
+func get_gold_per_wave() -> int:
+	var total: int = building.gold_per_wave
+	for i: int in level:
+		total += building.upgrades[i].gold_per_wave
+	return total
+
+
+func _fall_asleep() -> void:
+	_repairing = true
+	health = 0.0
+	# After the death squash of UnitLook (it also resets the see-through): a low see-through ruin.
+	var tween: Tween = create_tween()
+	tween.tween_interval(UnitLook.DEATH_SHRINK_TIME)
+	tween.tween_callback(_show_asleep)
+	fell_asleep.emit()
+
+
+func _show_asleep() -> void:
+	if not _repairing:
+		return
+	var visual: Node3D = $Visual
+	create_tween().tween_property(visual, "scale", SLEEP_SCALE, 0.3)
+	for child: Node in visual.find_children("*", "GeometryInstance3D", true, false):
+		(child as GeometryInstance3D).transparency = SLEEP_TRANSPARENCY
+
+
+func _wake_up() -> void:
+	_repairing = false
+	revive(global_position)
+	_mover.set_avoidance(false)
+	# Death cleared the buffs: give back the stat skills of the upgrades (casters stay as nodes).
+	for i: int in level:
+		var skill: UnitSkill = building.upgrades[i].skill
+		if skill is StatSkill:
+			skill.attach(self)
+	health = get_max_health()
+	health_changed.emit(health, get_max_health())
+	woke_up.emit()
 
 
 func can_upgrade() -> bool:

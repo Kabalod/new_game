@@ -21,7 +21,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _unit.is_dead:
+	if _unit.is_dead and not _unit.shows_health_when_dead():
 		visible = false
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()

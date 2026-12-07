@@ -48,6 +48,7 @@ cost = 140
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_48l6y")
+gold_per_wave = 7
 
 [sub_resource type="Resource" id="Resource_j18x2"]
 script = ExtResource("7_tbtb8")
@@ -60,6 +61,7 @@ cost = 200
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_j18x2")
+gold_per_wave = 10
 
 [sub_resource type="Resource" id="Resource_0htvp"]
 script = ExtResource("9_johav")
@@ -73,6 +75,7 @@ cost = 300
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_0htvp")
+gold_per_wave = 15
 
 [sub_resource type="Resource" id="Resource_bvy3t"]
 script = ExtResource("1_n6qhq")
@@ -108,6 +111,7 @@ cost = 110
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_r0dln")
+gold_per_wave = 6
 
 [sub_resource type="Resource" id="Resource_ibiom"]
 script = ExtResource("7_tbtb8")
@@ -120,6 +124,7 @@ cost = 170
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_ibiom")
+gold_per_wave = 8
 
 [sub_resource type="Resource" id="Resource_cv6qm"]
 script = ExtResource("9_johav")
@@ -133,6 +138,7 @@ cost = 250
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_cv6qm")
+gold_per_wave = 12
 
 [sub_resource type="Resource" id="Resource_6ard7"]
 script = ExtResource("1_n6qhq")
@@ -168,6 +174,7 @@ cost = 130
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_xu76n")
+gold_per_wave = 6
 
 [sub_resource type="Resource" id="Resource_kqgde"]
 script = ExtResource("9_johav")
@@ -181,6 +188,7 @@ cost = 200
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_kqgde")
+gold_per_wave = 10
 
 [sub_resource type="Resource" id="Resource_d52iy"]
 script = ExtResource("9_johav")
@@ -194,6 +202,7 @@ cost = 290
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_d52iy")
+gold_per_wave = 14
 
 [sub_resource type="Resource" id="Resource_oxxpi"]
 script = ExtResource("1_n6qhq")
@@ -251,6 +260,7 @@ cost = 150
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_lair_skill1")
+gold_per_wave = 8
 
 [sub_resource type="Resource" id="Resource_lair_skill2"]
 script = ExtResource("6_cv74b")
@@ -263,6 +273,7 @@ cost = 220
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_lair_skill2")
+gold_per_wave = 11
 
 [sub_resource type="Resource" id="Resource_lair_skill3"]
 script = ExtResource("7_tbtb8")
@@ -275,6 +286,7 @@ cost = 310
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_lair_skill3")
+gold_per_wave = 16
 
 [sub_resource type="Resource" id="Resource_lair"]
 script = ExtResource("1_n6qhq")
@@ -309,6 +321,7 @@ cost = 160
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_camp_skill1")
+gold_per_wave = 8
 
 [sub_resource type="Resource" id="Resource_camp_skill2"]
 script = ExtResource("6_cv74b")
@@ -321,6 +334,7 @@ cost = 230
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_camp_skill2")
+gold_per_wave = 12
 
 [sub_resource type="Resource" id="Resource_camp_skill3"]
 script = ExtResource("6_cv74b")
@@ -334,6 +348,7 @@ cost = 330
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_camp_skill3")
+gold_per_wave = 16
 
 [sub_resource type="Resource" id="Resource_camp"]
 script = ExtResource("1_n6qhq")

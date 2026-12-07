@@ -85,7 +85,7 @@ func get_wave_income() -> int:
 	var income: int = castle.building.gold_per_wave
 	for building: LaneBuilding in buildings:
 		if not building.is_dead:
-			income += building.building.gold_per_wave
+			income += building.get_gold_per_wave()
 	return income
 
 
@@ -192,9 +192,13 @@ func check_build(building: BuildingData, point: Vector3, check_gold: bool = true
 	elif not zone.has_point(Vector2(point.x, point.z)):
 		return "Строить можно только на своей площадке"
 	var radius: float = building.stats.body_radius
-	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
+	# Sleeping towers are out of the unit group but still hold their spot.
+	var blockers: Array[Node] = get_tree().get_nodes_in_group(Unit.GROUP)
+	blockers.append_array(buildings.filter(func(b: LaneBuilding) -> bool: return b.is_repairing()))
+	for node: Node in blockers:
 		var unit: Unit = node as Unit
-		if unit == null or unit.is_dead or unit.is_flying():
+		if unit == null or (unit.is_dead and not (unit is LaneBuilding and (unit as LaneBuilding).is_repairing())) \
+				or unit.is_flying():
 			continue
 		var flat := Vector2(unit.global_position.x - point.x, unit.global_position.z - point.z)
 		var gap: float = BUILDING_GAP if unit is LaneBuilding else 0.1
@@ -243,6 +247,9 @@ func _make_building(building: BuildingData, point: Vector3, as_castle: bool) -> 
 
 
 func _on_building_died(building: LaneBuilding) -> void:
+	if building.building.is_tower:
+		buildings_changed.emit()
+		return  # it sleeps and repairs itself; stays in the list and keeps its spot
 	buildings.erase(building)
 	buildings_changed.emit()
 

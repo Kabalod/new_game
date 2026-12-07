@@ -162,6 +162,8 @@ func _refresh_info() -> void:
 		_upgrade_button.visible = own and next != null
 		if next != null:
 			_upgrade_button.text = "Улучшить (U): %d золота" % next.cost
+			if next.gold_per_wave > 0:
+				_upgrade_button.text += ", доход +%d" % next.gold_per_wave
 			_upgrade_button.disabled = _side.gold < next.cost
 	else:
 		_info_label.text = _trooper_info(_selected)
@@ -177,8 +179,8 @@ func _building_info(building: LaneBuilding) -> String:
 	else:
 		lines.append("%s (%s) · улучшений %d/%d" % [data.display_name, owner_text, building.level, data.get_max_level()])
 	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
-	if data.gold_per_wave > 0:
-		lines.append("Доход: +%d золота каждую волну" % data.gold_per_wave)
+	if building.get_gold_per_wave() > 0:
+		lines.append("Доход: +%d золота каждую волну" % building.get_gold_per_wave())
 	if data.is_tower:
 		lines.append("Башня: урон %d, выстрел раз в %.1f с, дальность %.1f м" % [
 			roundi(building.get_attack_damage()), data.stats.attack_cooldown, data.stats.attack_range])
@@ -226,12 +228,16 @@ func _building_tooltip(building: BuildingData) -> String:
 		text += "\nБашня: урон %d, выстрел раз в %.1f с, дальность %.1f м, здоровье %d" % [
 			roundi(stats.attack_damage), stats.attack_cooldown, stats.attack_range, roundi(stats.max_health)]
 		text += "\n" + _attack_kind(stats)
-		text += "\nСтроится на линии у кромки леса, не больше %d. Улучшения усиливают саму башню." \
+		text += "\nСтроится на линии у дороги, не больше %d. Улучшения усиливают саму башню." \
 			% _side.rules.max_towers
+		text += "\nБез здоровья засыпает: неуязвима и не стреляет, за %d с чинится и встаёт того же уровня." \
+			% roundi(building.repair_time)
 	for i: int in building.upgrades.size():
 		var upgrade: BuildingUpgrade = building.upgrades[i]
 		if upgrade.skill != null:
 			text += "\nУлучшение %d (%d з.): %s" % [i + 1, upgrade.cost, upgrade.skill.display_name]
+			if upgrade.gold_per_wave > 0:
+				text += ", доход +%d" % upgrade.gold_per_wave
 	return text
 
 

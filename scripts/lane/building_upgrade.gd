@@ -8,3 +8,5 @@ extends Resource
 ## +0.2 = troops hit 20% harder.
 @export_range(0.0, 5.0, 0.05) var damage_bonus: float = 0.2
 @export var skill: UnitSkill
+## Extra gold every wave once this upgrade is done (about 5% of its cost).
+@export_range(0, 1000) var gold_per_wave: int = 0
