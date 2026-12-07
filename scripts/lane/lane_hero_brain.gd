@@ -6,7 +6,7 @@ extends Node
 ## A computer's hero (always_active) is always controlled by it.
 ## In control it learns abilities, walks at the enemy castle, uses every ability in fights and
 ## goes home when badly hurt, unless enemies block the way. Next to its own castle every hero
-## heals fast.
+## heals fast. Potions are drunk by every hero by itself, under the player's control too.
 
 const IDLE_TIME: float = 10.0
 const THINK_TIME: float = 0.4
@@ -34,6 +34,7 @@ var retreating: bool = false
 var _hero: Hero
 var _idle_time: float = 0.0
 var _think_left: float = 0.0
+var _potion_left: float = 0.0
 
 
 func _ready() -> void:
@@ -61,6 +62,10 @@ func _physics_process(delta: float) -> void:
 	if _hero.is_dead:
 		return
 	_heal_at_castle(delta)
+	_potion_left -= delta
+	if _potion_left <= 0.0:
+		_potion_left = THINK_TIME
+		_drink_potions(_hero.health / _hero.get_max_health(), _count_foes(_hero.global_position, FIGHT_RADIUS))
 	if not always_active:
 		if not auto_enabled:
 			return
@@ -92,7 +97,6 @@ func _think() -> void:
 	_learn_abilities()
 	var health_share: float = _hero.health / _hero.get_max_health()
 	var foes: int = _count_foes(_hero.global_position, FIGHT_RADIUS)
-	_drink_potions(health_share, foes)
 	if retreating:
 		if health_share >= RETURN_HEALTH:
 			retreating = false
@@ -133,7 +137,9 @@ func _drink_potions(health_share: float, foes: int) -> void:
 		elif item.invulnerable_time > 0.0:
 			wanted = foes > 0 and health_share < 0.2 and (_way_home_blocked() or foes >= 3)
 		elif item.invisible_time > 0.0:
-			wanted = retreating and foes > 0 and not _hero.is_invisible()
+			# Slipping away: going home hurt (by itself or sent by the player) with enemies around.
+			wanted = foes > 0 and health_share < RETREAT_HEALTH and not _hero.is_invisible() \
+				and (retreating or _hero.current_order == Unit.Order.MOVE)
 		if wanted:
 			_hero.use_item(slot)
 			return
