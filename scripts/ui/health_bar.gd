@@ -16,6 +16,12 @@ const MANA_COLOR: Color = Color(0.3, 0.55, 1.0)
 ## Thin blue strip under the bar, for units with mana (UnitMana); made when the mana appears.
 var _mana_fill: ColorRect
 var _mana_watched: bool = false
+## Yellow strip above the bar while the unit is busy with work (Unit.get_progress).
+var _progress_back: ColorRect
+var _progress_fill: ColorRect
+
+const PROGRESS_HEIGHT: float = 3.0
+const PROGRESS_COLOR: Color = Color(1.0, 0.8, 0.25)
 
 
 func _ready() -> void:
@@ -43,6 +49,29 @@ func _process(_delta: float) -> void:
 	position = (camera.unproject_position(point) - size * 0.5).round()
 	if not _mana_watched:
 		_watch_mana()
+	_update_progress()
+
+
+func _update_progress() -> void:
+	var progress: float = _unit.get_progress()
+	if progress < 0.0:
+		if _progress_back != null:
+			_progress_back.visible = false
+		return
+	if _progress_back == null:
+		_progress_back = ColorRect.new()
+		_progress_back.color = Color(0.05, 0.05, 0.05, 0.85)
+		_progress_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_progress_back.position = Vector2(0.0, -PROGRESS_HEIGHT - 1.0)
+		_progress_back.size = Vector2(size.x, PROGRESS_HEIGHT)
+		add_child(_progress_back)
+		_progress_fill = ColorRect.new()
+		_progress_fill.color = PROGRESS_COLOR
+		_progress_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_progress_fill.position = Vector2(1.0, 0.0)
+		_progress_back.add_child(_progress_fill)
+	_progress_back.visible = true
+	_progress_fill.size = Vector2((size.x - 2.0) * clampf(progress, 0.0, 1.0), PROGRESS_HEIGHT - 1.0)
 
 
 func _watch_mana() -> void:

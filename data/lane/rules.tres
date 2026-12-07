@@ -4,8 +4,12 @@
 [ext_resource type="Resource" path="res://data/lane/factions/kingdom.tres" id="2_toh7w"]
 [ext_resource type="Resource" path="res://data/lane/factions/horde.tres" id="3_aiphp"]
 [ext_resource type="Script" path="res://scripts/lane/lane_rules.gd" id="4_2dih7"]
+[ext_resource type="PackedScene" path="res://scenes/units/enemy_runner.tscn" id="5_bscn"]
+[ext_resource type="Resource" path="res://data/lane/units/builder.tres" id="6_bdat"]
 
 [resource]
 script = ExtResource("4_2dih7")
 max_units_per_side = 100
+builder_scene = ExtResource("5_bscn")
+builder_data = ExtResource("6_bdat")
 factions = Array[ExtResource("1_3bmgn")]([ExtResource("2_toh7w"), ExtResource("3_aiphp")])

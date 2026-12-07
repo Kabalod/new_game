@@ -1,0 +1,92 @@
+class_name LaneBuilder
+extends Node
+## Brain of a builder of the "Битва баз" mode. Child of the builder unit. Takes the nearest
+## building site of its side that has nobody working on it, walks up to it and builds it
+## (LaneBuilding.add_work); with nothing to build it waits next to the castle.
+
+## Builds when its edge is this close to the site's edge, meters.
+const WORK_REACH: float = 1.2
+## Looks for a new job this often while idle, seconds.
+const LOOK_INTERVAL: float = 0.3
+## Hammer swing: the builder's visual bobs while working.
+const SWING_SPEED: float = 9.0
+const SWING_SIZE: float = 0.12
+
+var side: LaneSide
+var job: LaneBuilding = null
+
+var _unit: Unit
+var _look_left: float = 0.0
+var _walking_to: Vector3 = Vector3.INF
+var _swing: float = 0.0
+
+
+func _ready() -> void:
+	_unit = get_parent() as Unit
+	assert(_unit != null and side != null, "LaneBuilder needs a Unit parent and a side")
+
+
+func is_busy() -> bool:
+	return job != null
+
+
+func _physics_process(delta: float) -> void:
+	if _unit.is_dead:
+		_drop_job()
+		return
+	if job != null and (not is_instance_valid(job) or job.is_dead or job.is_ready()):
+		job = null
+	if job == null:
+		_look_left -= delta
+		if _look_left > 0.0:
+			return
+		_look_left = LOOK_INTERVAL
+		job = side.take_build_job(_unit)
+		if job == null:
+			_go_to(side.get_builder_home())
+			_set_swing(0.0)
+			return
+	var gap: float = _unit.edge_distance_to(job)
+	if gap > WORK_REACH:
+		_go_to(_approach_point())
+		_set_swing(0.0)
+		return
+	if _unit.current_order != Unit.Order.STOP:
+		_unit.order_stop()
+		_walking_to = Vector3.INF
+	_unit.turn_towards(_unit.flat_direction_to(job.global_position), delta)
+	_swing += delta * SWING_SPEED
+	_set_swing(absf(sin(_swing)))
+	if job.add_work(delta):
+		job = null
+		_set_swing(0.0)
+
+
+func _drop_job() -> void:
+	if job != null and is_instance_valid(job) and job.builder == _unit:
+		job.builder = null
+	job = null
+
+
+## The spot on the site's edge facing the builder.
+func _approach_point() -> Vector3:
+	var from_site: Vector3 = _unit.global_position - job.global_position
+	from_site.y = 0.0
+	if from_site.length() < 0.01:
+		from_site = Vector3(1.0, 0.0, 0.0)
+	return job.global_position + from_site.normalized() * (job.data.body_radius + _unit.data.body_radius + 0.4)
+
+
+func _go_to(point: Vector3) -> void:
+	if _walking_to.distance_to(point) < 0.5:
+		return
+	if UnitMover.flat_distance(_unit.global_position, point) < 0.6:
+		return
+	_walking_to = point
+	_unit.order_move(point)
+
+
+func _set_swing(amount: float) -> void:
+	var visual: Node3D = _unit.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		visual.position.y = amount * SWING_SIZE

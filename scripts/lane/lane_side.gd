@@ -4,7 +4,8 @@ extends Node
 ## castle, buildings and troops. Every wave the castle and every building bring their resources
 ## and send their troops toward the enemy castle; each trooper eats food on the way out.
 ## Building and upgrading go through `build` and `upgrade`; they answer with an error text
-## ("" = done) that the HUD can show.
+## ("" = done) that the HUD can show. A placed building is a site until a builder (LaneBuilder)
+## walks up and builds it; upgrades take time and stop the building's troops meanwhile.
 
 signal gold_changed(gold: int)
 ## Wood, stone or food changed.
@@ -44,6 +45,9 @@ var bank_purchases: int = 0
 var research: Dictionary = {}
 ## Behind the castle: where economy buildings stand.
 var economy_zone: Rect2 = Rect2()
+## Builders hired (alive or waiting to come back) and the ones walking around now.
+var builder_count: int = 0
+var builders: Array[Unit] = []
 var castle: LaneBuilding
 ## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
@@ -101,6 +105,9 @@ func place_castle(point: Vector3) -> void:
 func start() -> void:
 	_running = true
 	nuke_cooldown_left = rules.nuke_first_delay
+	while builder_count < rules.start_builders:
+		builder_count += 1
+		_spawn_builder()
 
 
 func _physics_process(delta: float) -> void:
@@ -124,7 +131,7 @@ func get_income(kind: StringName) -> int:
 		return 0
 	var income: int = castle.get_income(kind)
 	for building: LaneBuilding in buildings:
-		if not building.is_dead:
+		if building.is_working():
 			income += building.get_income(kind)
 	if kind == &"gold":
 		income += bought_income
@@ -138,7 +145,7 @@ func get_food_need() -> int:
 	var need: int = castle.building.units_per_wave * castle.building.food_per_unit \
 		if castle.building.unit_data != null else 0
 	for building: LaneBuilding in buildings:
-		if not building.is_dead and building.building.unit_data != null:
+		if building.is_working() and not building.is_upgrading() and building.building.unit_data != null:
 			need += building.building.units_per_wave * building.building.food_per_unit
 	return need
 
@@ -206,7 +213,7 @@ static func cost_text(cost: Dictionary) -> String:
 ## Has a standing building that offers `service` (forge, bank).
 func has_service(service: BuildingData.Service) -> bool:
 	for building: LaneBuilding in buildings:
-		if not building.is_dead and building.building.service == service:
+		if building.is_working() and building.building.service == service:
 			return true
 	return false
 
@@ -354,6 +361,8 @@ func build(building: BuildingData, point: Vector3) -> String:
 		return problem
 	pay(building.get_cost())
 	var instance: LaneBuilding = _make_building(building, spot, false)
+	instance.start_construction(rules.work_time(building.get_cost(), rules.build_time_base,
+		rules.build_seconds_per_100))
 	buildings.append(instance)
 	instance.died.connect(_on_building_died.bind(instance))
 	buildings_changed.emit()
@@ -364,13 +373,17 @@ func build(building: BuildingData, point: Vector3) -> String:
 func upgrade(target: LaneBuilding) -> String:
 	if target == null or not is_instance_valid(target) or target.is_dead or not buildings.has(target):
 		return "Это не ваше здание"
+	if not target.is_ready():
+		return "Здание ещё строится"
+	if target.is_upgrading():
+		return "Здание уже улучшается"
 	var next: BuildingUpgrade = target.get_next_upgrade()
 	if next == null:
 		return "Здание уже улучшено до предела"
 	if not can_pay(next.get_cost()):
 		return missing_text(next.get_cost())
 	pay(next.get_cost())
-	target.apply_upgrade()
+	target.start_upgrade(rules.work_time(next.get_cost(), rules.upgrade_time_base, rules.upgrade_seconds_per_100))
 	buildings_changed.emit()
 	return ""
 
@@ -400,6 +413,94 @@ func sell(target: LaneBuilding) -> String:
 	target.remove_sold()
 	buildings_changed.emit()
 	return ""
+
+
+# --- Builders ---------------------------------------------------------------
+
+## Hires one more builder at the castle. Returns an error text, "" if done.
+func hire_builder() -> String:
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	if builder_count >= rules.max_builders:
+		return "Строителей уже %d — больше нельзя" % rules.max_builders
+	if gold < rules.builder_price:
+		return missing_text({&"gold": rules.builder_price})
+	add_gold(-rules.builder_price)
+	builder_count += 1
+	_spawn_builder()
+	return ""
+
+
+## Sites (placed, not built yet) of this side.
+func get_sites() -> Array[LaneBuilding]:
+	return buildings.filter(func(b: LaneBuilding) -> bool: return not b.is_dead and not b.is_ready())
+
+
+func get_busy_builders() -> int:
+	var busy: int = 0
+	for unit: Unit in builders:
+		var brain: LaneBuilder = unit.get_node_or_null("LaneBuilder") as LaneBuilder
+		if brain != null and brain.is_busy():
+			busy += 1
+	return busy
+
+
+## The nearest site nobody works on, now given to `unit` (or null).
+func take_build_job(unit: Unit) -> LaneBuilding:
+	var best: LaneBuilding = null
+	var best_distance: float = INF
+	for site: LaneBuilding in get_sites():
+		var taken: bool = site.builder != null and is_instance_valid(site.builder) \
+			and not site.builder.is_dead and site.builder != unit
+		if taken:
+			continue
+		var distance: float = UnitMover.flat_distance(unit.global_position, site.global_position)
+		if distance < best_distance:
+			best = site
+			best_distance = distance
+	if best != null:
+		best.builder = unit
+	return best
+
+
+## Where idle builders wait: behind the castle.
+func get_builder_home() -> Vector3:
+	if castle == null:
+		return Vector3.ZERO
+	return castle.global_position - Vector3(forward, 0.0, 0.0) * (castle.data.body_radius + 3.0)
+
+
+func _spawn_builder() -> void:
+	if rules.builder_scene == null or rules.builder_data == null or castle == null:
+		return
+	var unit: Unit = rules.builder_scene.instantiate()
+	var old_ai: Node = unit.get_node_or_null("EnemyAI")
+	if old_ai != null:
+		unit.remove_child(old_ai)
+		old_ai.free()
+	unit.data = rules.builder_data
+	unit.team = team
+	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
+	if body != null:
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color.lightened(0.45)  # lighter than the troops
+		body.material_override = material
+	var brain := LaneBuilder.new()
+	brain.name = "LaneBuilder"
+	brain.side = self
+	unit.add_child(brain)
+	unit.position = _units_root.to_local(_find_spawn_spot(get_builder_home(), unit.data.body_radius))
+	_units_root.add_child(unit, true)
+	builders.append(unit)
+	unit.died.connect(_on_builder_died.bind(unit))
+
+
+## A killed builder comes back at the castle after a while (the hired number stays).
+func _on_builder_died(unit: Unit) -> void:
+	builders.erase(unit)
+	get_tree().create_timer(rules.builder_respawn_time, false).timeout.connect(func() -> void:
+		if castle != null and not castle.is_dead and builders.size() < builder_count:
+			_spawn_builder())
 
 
 # --- Forge and bank ---------------------------------------------------------
@@ -540,6 +641,8 @@ func _spawn_from(building: LaneBuilding) -> int:
 	var data: BuildingData = building.building
 	if data.unit_scene == null or data.unit_data == null:
 		return 0
+	if building != castle and (not building.is_working() or building.is_upgrading()):
+		return 0  # a site or an upgrade in progress sends nobody
 	for i: int in data.units_per_wave:
 		if _alive_troops >= rules.max_units_per_side:
 			return 0

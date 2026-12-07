@@ -237,6 +237,12 @@ func shows_health_when_dead() -> bool:
 	return false
 
 
+## 0..1 of some work the unit is busy with (a building being built or upgraded), shown as a strip
+## under its health bar; −1 = none.
+func get_progress() -> float:
+	return -1.0
+
+
 ## Restores health, not above the maximum.
 func heal(amount: float) -> void:
 	if is_dead or amount <= 0.0:

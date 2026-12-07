@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="1_bldr"]
+
+[resource]
+script = ExtResource("1_bldr")
+display_name = "Строитель"
+max_health = 220.0
+body_radius = 0.4
+gold_reward = 5
+move_speed = 5.0
+turn_speed = 540.0
+attack_damage = 0.0
+acquire_range = 0.0

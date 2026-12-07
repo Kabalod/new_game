@@ -18,6 +18,26 @@ extends Resource
 @export_range(0, 100000) var start_stone: int = 40
 @export_range(0, 100000) var start_food: int = 30
 
+@export_group("Builders")
+## Buildings are built by builders: a placed building waits for a free builder, who walks there
+## and builds it. Upgrades need no builder but take time too.
+@export var builder_scene: PackedScene
+@export var builder_data: UnitData
+@export_range(0, 20) var start_builders: int = 1
+@export_range(1, 50) var max_builders: int = 5
+## Gold to hire one more builder at the castle.
+@export_range(0, 10000) var builder_price: int = 75
+## A killed builder comes back at the castle after this many seconds.
+@export_range(1.0, 300.0, 1.0) var builder_respawn_time: float = 20.0
+## Building time: base seconds plus seconds per 100 resources of its price (gold + wood + stone).
+@export_range(0.0, 120.0, 0.5) var build_time_base: float = 4.0
+@export_range(0.0, 120.0, 0.5) var build_seconds_per_100: float = 6.0
+## Upgrade time, the same way. While upgrading a building sends no troops.
+@export_range(0.0, 120.0, 0.5) var upgrade_time_base: float = 3.0
+@export_range(0.0, 120.0, 0.5) var upgrade_seconds_per_100: float = 5.0
+
+
+
 @export_group("Bank")
 ## Buying income at the bank: pay this gold for `bank_income_amount` more gold every wave.
 @export_range(0, 10000) var bank_income_price: int = 150
@@ -68,3 +88,11 @@ extends Resource
 @export var enemy_color: Color = Color(0.9, 0.25, 0.2)
 ## Factions to choose from at the start (the computer takes another one).
 @export var factions: Array[FactionData] = []
+
+
+## Seconds of work for something with this price.
+func work_time(cost: Dictionary, base: float, per_100: float) -> float:
+	var total: int = 0
+	for kind: StringName in cost:
+		total += int(cost[kind])
+	return base + per_100 * total / 100.0

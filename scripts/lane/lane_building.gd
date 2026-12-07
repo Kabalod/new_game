@@ -9,6 +9,8 @@ signal upgraded(level: int)
 ## A tower fell asleep (no health left) / woke up after the repair.
 signal fell_asleep
 signal woke_up
+## Building work is done: it works from now on.
+signal constructed
 
 const ROOF_HEIGHT_SHARE: float = 0.55
 const PIP_SIZE: float = 0.35
@@ -31,6 +33,20 @@ var _roof_color: Color = Color.WHITE
 var _pips: Node3D
 var _range_ring: MeshInstance3D
 var _repairing: bool = false
+## Building work: seconds of builder work left and in all (0 left = built and working).
+var construction_left: float = 0.0
+var construction_time: float = 0.0
+## The builder working on (or walking to) this site, if any.
+var builder: Unit = null
+## Timed upgrade in progress: seconds left and in all. No troops meanwhile.
+var upgrade_left: float = 0.0
+var upgrade_time: float = 0.0
+
+## A site starts with this share of its health and gets the rest as it is built.
+const CONSTRUCTION_START_HEALTH: float = 0.2
+## Look of a site: low and see-through, growing with the work.
+const CONSTRUCTION_MIN_HEIGHT: float = 0.25
+const CONSTRUCTION_TRANSPARENCY: float = 0.45
 
 
 ## Call before adding to the scene.
@@ -62,6 +78,11 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if upgrade_left > 0.0 and not is_dead:
+		upgrade_left -= delta
+		if upgrade_left <= 0.0:
+			upgrade_left = 0.0
+			apply_upgrade()
 	if not _repairing:
 		return
 	var maximum: float = get_max_health()
@@ -143,7 +164,85 @@ func _wake_up() -> void:
 
 
 func can_upgrade() -> bool:
-	return not is_dead and building.get_next_upgrade(level) != null
+	return not is_dead and is_ready() and not is_upgrading() and building.get_next_upgrade(level) != null
+
+
+## Built (not a site waiting for or getting builder work).
+func is_ready() -> bool:
+	return construction_left <= 0.0
+
+
+func is_upgrading() -> bool:
+	return upgrade_left > 0.0
+
+
+## Can send troops, bring resources, offer its service: built and not in the middle of an upgrade
+## (an upgrade only stops troops).
+func is_working() -> bool:
+	return not is_dead and is_ready()
+
+
+## 0..1 of the current building work or upgrade, or −1 when there is none (for the bar).
+func get_progress() -> float:
+	if not is_ready():
+		return 1.0 - construction_left / construction_time
+	if is_upgrading():
+		return 1.0 - upgrade_left / upgrade_time
+	return -1.0
+
+
+## Turns a just placed building into a site that needs `seconds` of builder work.
+func start_construction(seconds: float) -> void:
+	construction_time = maxf(seconds, 0.1)
+	construction_left = construction_time
+	health = get_max_health() * CONSTRUCTION_START_HEALTH
+	health_changed.emit(health, get_max_health())
+	_update_construction_look()
+
+
+## A builder worked on the site for `seconds`. Returns true when the building is done.
+func add_work(seconds: float) -> bool:
+	if is_ready() or is_dead:
+		return true
+	var share: float = minf(seconds, construction_left) / construction_time
+	construction_left -= seconds
+	heal(get_max_health() * (1.0 - CONSTRUCTION_START_HEALTH) * share)
+	if construction_left <= 0.0:
+		finish_construction()
+		return true
+	_update_construction_look()
+	return false
+
+
+func finish_construction() -> void:
+	construction_left = 0.0
+	builder = null
+	_update_construction_look()
+	constructed.emit()
+	stats_changed.emit()
+
+
+## Starts the timed upgrade (paid already); `apply_upgrade` runs when it ends.
+func start_upgrade(seconds: float) -> void:
+	upgrade_time = maxf(seconds, 0.1)
+	upgrade_left = upgrade_time
+	stats_changed.emit()
+
+
+## Towers shoot only once built.
+func can_attack() -> bool:
+	return is_ready() and super.can_attack()
+
+
+func _update_construction_look() -> void:
+	var visual: Node3D = get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return
+	var done: float = 1.0 if is_ready() else 1.0 - construction_left / construction_time
+	visual.scale = Vector3(1.0, lerpf(CONSTRUCTION_MIN_HEIGHT, 1.0, done), 1.0)
+	var see_through: float = 0.0 if is_ready() else CONSTRUCTION_TRANSPARENCY
+	for child: Node in visual.find_children("*", "GeometryInstance3D", true, false):
+		(child as GeometryInstance3D).transparency = see_through
 
 
 func get_next_upgrade() -> BuildingUpgrade:
