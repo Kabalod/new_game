@@ -7,6 +7,7 @@ extends Node
 ## In control it learns abilities, walks at the enemy castle, uses every ability in fights and
 ## goes home when badly hurt, unless enemies block the way. Next to its own castle every hero
 ## heals fast. Potions are drunk by every hero by itself, under the player's control too.
+## It never buys anything: only the computer player (LaneAI) shops, for its own heroes.
 
 const IDLE_TIME: float = 10.0
 const THINK_TIME: float = 0.4

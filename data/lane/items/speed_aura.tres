@@ -6,7 +6,7 @@
 script = ExtResource("1_item")
 display_name = "Аура скорости"
 short_name = "Скорость"
-description = "Союзные воины в 18 м от строителя бегают на 15% быстрее."
+description = "Для строителя. Союзные воины в 18 м от строителя бегают на 15% быстрее."
 kind = 1
 price = 250
 color = Color(0.35, 0.85, 1, 1)

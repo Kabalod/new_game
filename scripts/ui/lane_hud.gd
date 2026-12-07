@@ -753,10 +753,10 @@ func _next_shop_hero() -> void:
 
 
 func _add_shop_item_button(item: LaneItemData) -> void:
-	_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
+	_add_service_button(func() -> String: return "%s\n%dз, строителю" % [item.display_name, item.price],
 		func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
 		func() -> void: buy_item_pressed.emit(item),
-		"%s — %d золота\n%s\nПредмет получает строитель (%d слотов)." % [item.display_name, item.price,
+		"%s — %d золота\n%s\nПредмет получает только строитель (%d слотов), героям он не достаётся." % [item.display_name, item.price,
 			item.description, _side.rules.item_slots])
 
 
