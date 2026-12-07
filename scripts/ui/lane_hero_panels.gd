@@ -32,6 +32,8 @@ var _squad_row: HBoxContainer
 var _squad: Array[Hero] = []
 var _active: Hero = null
 var _frame: Panel
+## The squad window lives in the HUD's middle panel (not floating above the bottom bar).
+var _docked: bool = false
 
 
 func _ready() -> void:
@@ -73,9 +75,19 @@ func setup(side: LaneSide, icons: BuildIcons, bottom: Control) -> void:
 	show_squad([], null)
 
 
-## Height taken by the squad window above the bottom panel (0 when hidden).
+## Height taken by the squad window above the bottom panel (0 when hidden or docked).
 func get_squad_height() -> float:
-	return _squad_panel.size.y + 6.0 if _squad_panel.visible else 0.0
+	return _squad_panel.size.y + 6.0 if _squad_panel.visible and not _docked else 0.0
+
+
+## Moves the squad window into `parent` (the HUD's middle panel), as child number `index`.
+func dock_squad(parent: Control, index: int) -> void:
+	if _docked:
+		return
+	_docked = true
+	remove_child(_squad_panel)
+	parent.add_child(_squad_panel)
+	parent.move_child(_squad_panel, index)
 
 
 func show_frame(rect: Rect2) -> void:
@@ -89,7 +101,7 @@ func show_squad(squad: Array[Hero], active: Hero) -> void:
 	_active = active
 	for child: Node in _squad_row.get_children():
 		child.queue_free()
-	_squad_panel.visible = not squad.is_empty()
+	_squad_panel.visible = squad.size() > 1
 	for hero: Hero in squad:
 		var index: int = _side.heroes.find(hero)
 		var button := Button.new()
@@ -118,7 +130,7 @@ func _process(_delta: float) -> void:
 		return
 	for index: int in _cards.size():
 		_update_card(index)
-	if _squad_panel.visible and _bottom != null:
+	if _squad_panel.visible and _bottom != null and not _docked:
 		var panel_size: Vector2 = _squad_panel.get_combined_minimum_size()
 		_squad_panel.size = panel_size
 		_squad_panel.position = Vector2((size.x - panel_size.x) * 0.5,

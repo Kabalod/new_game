@@ -1,7 +1,7 @@
 class_name LaneController
 extends Node
 ## Mouse and keys in the "Битва баз" mode.
-##   1, 2, 3… or a build button → a see-through building follows the mouse
+##   With the builder selected (B): 1, 2, 3… or a build button → a see-through building follows the mouse
 ##     (green = can build here, red = can't); LMB builds, Shift+LMB builds and keeps going,
 ##     RMB or Esc cancels.
 ##   LMB on a building or a trooper selects it (the HUD shows its info), on the ground deselects.
@@ -26,6 +26,8 @@ signal squad_changed(squad: Array[Hero], active: Hero)
 signal focus_requested(point: Vector3)
 ## The selection frame being dragged (a zero size = none), in screen pixels.
 signal box_changed(rect: Rect2)
+## A warning right above the bottom panel ("Цель неуязвима").
+signal notice(text: String)
 ## The inventory slot being moved changed (−1 = none).
 signal held_item_changed(slot: int)
 
@@ -262,6 +264,21 @@ func set_active_hero(hero: Hero) -> void:
 	squad_changed.emit(squad, hero)
 
 
+## B and the "Строитель" button: selects the builder (only he opens the build menus).
+func select_builder() -> void:
+	if side == null or side.builder == null:
+		return
+	select(side.builder)
+	focus_requested.emit(side.builder.global_position)
+
+
+## S and the "Стоп" button: the selected heroes stop (and are the player's again).
+func stop_squad() -> void:
+	for member: Hero in _live_squad():
+		_take_control(member)
+		member.order_stop()
+
+
 ## F1 F2 F3 and the portraits: selects hero `index` and points the camera at it.
 func focus_hero(index: int) -> void:
 	if side == null or index < 0 or index >= side.heroes.size():
@@ -322,8 +339,12 @@ func _input(event: InputEvent) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if side == null:
 		return
+	if event.is_action_pressed("select_builder"):
+		select_builder()
+		get_viewport().set_input_as_handled()
+		return
 	for i: int in BUILD_ACTIONS.size():
-		if event.is_action_pressed(BUILD_ACTIONS[i]):
+		if event.is_action_pressed(BUILD_ACTIONS[i]) and side.builder != null and selected == side.builder:
 			start_placement(i)
 			get_viewport().set_input_as_handled()
 			return
@@ -445,9 +466,7 @@ func _hero_key(event: InputEvent) -> bool:
 			cast_hero_ability(i)
 			return true
 	if event.is_action_pressed("stop"):
-		for member: Hero in _live_squad():
-			_take_control(member)
-			member.order_stop()
+		stop_squad()
 		return true
 	return false
 
@@ -471,7 +490,10 @@ func cast_hero_ability(index: int) -> void:
 	var hero: Hero = selected as Hero
 	var problem: String = hero.get_cast_problem(index)
 	if not problem.is_empty():
-		message.emit(problem)
+		if problem == "Цель неуязвима":
+			notice.emit(problem)
+		else:
+			message.emit(problem)
 		return
 	_take_control(hero)
 	hero.cast_ability(index)
@@ -502,6 +524,9 @@ func toggle_hero_auto() -> void:
 func _order_squad(screen_position: Vector2) -> void:
 	var unit: Unit = _unit_at(screen_position)
 	var point: Variant = _ground_point(screen_position)
+	if unit != null and unit.team != side.team and unit.is_invulnerable():
+		notice.emit("Цель неуязвима")
+		return
 	for hero: Hero in _live_squad():
 		_take_control(hero)
 		if unit != null and hero.is_hostile_to(unit) and hero.can_target(unit) and not unit.is_invisible():

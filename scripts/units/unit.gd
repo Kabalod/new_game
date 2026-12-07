@@ -327,6 +327,15 @@ func get_buff_time_left(id: StringName) -> float:
 	return _buffs[id].time_left if _buffs.has(id) else 0.0
 
 
+## An enemy within `max_distance` (edge to edge) that is invulnerable, or null (for "Цель неуязвима").
+func find_invulnerable_hostile(max_distance: float) -> Unit:
+	for other: Unit in UnitGrid.units_near(get_tree(), global_position, max_distance + data.body_radius):
+		if not other.is_dead and is_hostile_to(other) and other.is_invulnerable() and not other.is_invisible() \
+				and edge_distance_to(other) <= max_distance:
+			return other
+	return null
+
+
 func is_invulnerable() -> bool:
 	if invulnerable:
 		return true
@@ -416,7 +425,11 @@ func get_aim_point() -> Vector3:
 
 
 ## Flying units can be hit only by ranged units that hit air.
+## Whether this unit's attack can go at `other`: nobody aims at an invulnerable unit, and a
+## flying one needs a ranged attack that hits air.
 func can_target(other: Unit) -> bool:
+	if other.is_invulnerable() and is_hostile_to(other):
+		return false
 	return not other.is_flying() or (is_ranged() and data.hits_air)
 
 

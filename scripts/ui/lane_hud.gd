@@ -1,9 +1,11 @@
 class_name LaneHud
 extends CanvasLayer
 ## Screen of the "Битва баз" mode, built in code:
-## top bar (gold, buildings), big wave timer in the middle at the top, build icons (picture and
-## price; the description shows on mouse-over), info about the selected building
-## or trooper with the upgrade button, faction choice at the start, win/lose screen.
+## top bar (resources), big wave timer in the middle at the top, hero cards top left (LaneHeroPanels),
+## and the bottom bar like in WC3: the minimap on the left, the selection in the middle (squad
+## portraits, info, the builder's slots or the hero's bag) and the command card on the right
+## (square buttons: abilities, "Построить", upgrades, the castle shop…). Faction choice at the
+## start, win/lose screen.
 ## It only shows things and reports button presses with signals; LaneMatch does the rest.
 
 signal faction_chosen(index: int)
@@ -15,6 +17,9 @@ signal menu_pressed
 signal gold_cheat_pressed
 signal sell_pressed
 signal nuke_pressed
+## The "Строитель" button (nothing selected) / a point on the minimap.
+signal select_builder_pressed
+signal minimap_clicked(point: Vector3)
 ## An inventory slot of the builder was clicked / an item bought at the castle.
 signal item_slot_pressed(slot: int)
 signal buy_item_pressed(item: LaneItemData)
@@ -23,6 +28,7 @@ signal buy_hero_pressed(index: int)
 signal hero_ability_pressed(index: int)
 signal hero_learn_pressed(index: int)
 signal hero_auto_pressed
+signal hero_stop_pressed
 ## A potion bought at the castle for hero `hero_index` / a slot of the active hero's bag clicked.
 signal buy_potion_pressed(item: ItemData, hero_index: int)
 signal hero_item_pressed(slot: int)
@@ -38,8 +44,19 @@ signal bank_pressed(action: StringName, kind: StringName)
 const REFRESH_TIME: float = 0.2
 const MESSAGE_TIME: float = 2.5
 const FONT_SIZE: int = 16
-const BUILD_ICON_SIZE: Vector2 = Vector2(64, 64)
-const INFO_MIN_WIDTH: float = 380.0
+## Command card: 4 × 3 square buttons.
+const CARD_COLUMNS: int = 4
+const CARD_BUTTON: Vector2 = Vector2(64, 58)
+const MINIMAP_SIZE: Vector2 = Vector2(240, 60)
+const INFO_MIN_WIDTH: float = 300.0
+## Menus of the command card.
+const MENU_ROOT: StringName = &""
+const MENU_BUILD: StringName = &"build"
+const MENU_ECONOMY: StringName = &"economy"
+const MENU_LEARN: StringName = &"learn"
+const MENU_HEROES: StringName = &"heroes"
+const MENU_SHOP: StringName = &"shop"
+const MENU_FORGE: StringName = &"forge"
 ## Gold the test button gives to each player.
 const CHEAT_GOLD: int = 2000
 ## And this much wood, stone and food.
@@ -57,20 +74,23 @@ var _wave_label: Label
 var _icons: BuildIcons
 var _message_label: Label
 var _bottom: Control
-var _build_row: HBoxContainer
-var _economy_row: HBoxContainer
-## Buttons of the selected forge or bank: [{button, text: Callable, enabled: Callable}].
+## Command card buttons: [{button, text: Callable, enabled: Callable, dim: Callable}].
 var _service_grid: GridContainer
 var _service_entries: Array[Dictionary] = []
 var _service_of: Unit = null
-## Forge menu: the class of troops being looked at (empty = choosing the class).
+## What the card shows now: the selection, its open menu, and the forge class.
+var _card_key: String = ""
+var _card_menu: StringName = MENU_ROOT
+## Forge menu: the class of troops being looked at.
 var _forge_class: StringName = &""
 var _group: Array[LaneBuilding] = []
-var _build_buttons: Array[Button] = []
+## Pictures of the build list entries (index as in FactionData.get_build_list()).
+var _build_icons: Array[Texture2D] = []
 var _info_label: Label
-var _upgrade_button: Button
-var _sell_button: Button
-var _nuke_button: Button
+var _center_column: VBoxContainer
+var _minimap: LaneMinimap
+## Set by LaneMatch: true while the player is placing a building or aiming (Esc cancels that first).
+var is_busy_aiming: Callable = func() -> bool: return false
 ## The builder's inventory slots and the one being moved (−1 = none).
 var _slot_row: HBoxContainer
 var _slot_buttons: Array[Button] = []
@@ -142,25 +162,9 @@ func set_player_side(side: LaneSide) -> void:
 	_side = side
 	_choice_overlay.visible = false
 	_bottom.visible = true
-	for button: Button in _build_buttons:
-		button.queue_free()
-	_build_buttons.clear()
-	var list: Array[BuildingData] = side.faction.get_build_list()
-	for i: int in list.size():
-		var building: BuildingData = list[i]
-		var button := _make_button(LaneSide.cost_text(building.get_cost()))
-		button.add_theme_font_size_override("font_size", 11)
-		button.icon = _icons.make_icon(building, side)
-		button.expand_icon = true
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.custom_minimum_size = BUILD_ICON_SIZE + Vector2(10, 24)
-		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		var key_text: String = "Клавиша %d\n" % (i + 1) if i < LaneController.BUILD_ACTIONS.size() else ""
-		button.tooltip_text = key_text + _building_tooltip(building)
-		button.pressed.connect(func() -> void: build_pressed.emit(i))
-		(_economy_row if building.behind_base else _build_row).add_child(button)
-		_build_buttons.append(button)
+	_build_icons.clear()
+	for building: BuildingData in side.faction.get_build_list():
+		_build_icons.append(_icons.make_icon(building, side))
 	for button: Button in _slot_buttons:
 		button.queue_free()
 	_slot_buttons.clear()
@@ -173,6 +177,7 @@ func set_player_side(side: LaneSide) -> void:
 		_slot_row.add_child(button)
 		_slot_buttons.append(button)
 	_hero_panels.setup(side, _icons, _bottom)
+	_hero_panels.dock_squad(_center_column, 0)
 	if not side.items_changed.is_connected(_refresh_slots):
 		side.items_changed.connect(_refresh_slots)
 	_refresh_slots()
@@ -215,9 +220,17 @@ func set_wave(number: int, time_left: float) -> void:
 
 
 func show_selection(unit: Unit) -> void:
+	if unit != _selected:
+		_card_menu = MENU_ROOT
+		_forge_class = &""
 	_selected = unit
-	_rebuild_service()
+	_rebuild_service(true)
 	_refresh()
+
+
+## The minimap: the map's forest, both sides and the camera (called by LaneMatch at the start).
+func setup_minimap(forest: Array[Rect2], sides: Array[LaneSide], camera: CameraRig) -> void:
+	_minimap.setup(forest, sides, camera)
 
 
 ## Double-click selection: all these buildings act together.
@@ -239,6 +252,12 @@ func show_end(won: bool) -> void:
 	_end_overlay.visible = true
 
 
+func _input(event: InputEvent) -> void:
+	# Before Esc-to-menu: Esc first closes an open menu of the command card.
+	if event.is_action_pressed("cancel") and not is_busy_aiming.call() and close_card_menu():
+		get_viewport().set_input_as_handled()
+
+
 # --- Refresh ----------------------------------------------------------------
 
 func _process(delta: float) -> void:
@@ -252,7 +271,7 @@ func _process(delta: float) -> void:
 		var label_size: Vector2 = _notice_label.get_combined_minimum_size()
 		_notice_label.size = label_size
 		_notice_label.position = Vector2((get_viewport().get_visible_rect().size.x - label_size.x) * 0.5,
-			_bottom.position.y - _hero_panels.get_squad_height() - label_size.y - 6.0)
+			_bottom.position.y - label_size.y - 6.0)
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh_left = REFRESH_TIME
@@ -271,38 +290,29 @@ func _refresh() -> void:
 		_side.get_building_count(), _side.rules.max_buildings,
 		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(),
 		("занят, строек %d" % _side.get_sites().size()) if not _side.get_sites().is_empty() else "свободен"]
-	var list: Array[BuildingData] = _side.faction.get_build_list()
-	for i: int in _build_buttons.size():
-		var building: BuildingData = list[i]
-		_build_buttons[i].modulate = Color.WHITE if _side.can_pay(building.get_cost()) else Color(1, 1, 1, 0.5)
+	if _card_key != _make_card_key():
+		_rebuild_service(true)
 	for entry: Dictionary in _service_entries:
 		var button: Button = entry.button
 		button.text = (entry.text as Callable).call()
 		button.disabled = not (entry.enabled as Callable).call()
 		var dim: Callable = entry.dim
 		button.modulate = Color(1.0, 1.0, 1.0, 0.45) if dim.is_valid() and dim.call() else Color.WHITE
-	_refresh_nuke()
 	_refresh_info()
-
-
-func _refresh_nuke() -> void:
-	var ready: bool = _side.nuke_cooldown_left <= 0.0 and _side.castle != null and not _side.castle.is_dead
-	_nuke_button.text = "Ядерный удар (N)" if ready else "Ядерный удар: %d с" % ceili(_side.nuke_cooldown_left)
-	_nuke_button.disabled = not ready
 
 
 func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
-		_rebuild_service()
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар. F1–F3: герои, рамка ЛКМ: отряд героев.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
-			% LaneController.BUILD_ACTIONS.size()
-		_upgrade_button.visible = false
-		_sell_button.visible = false
-		_auto_button.visible = false
+		_info_label.text = "Ничего не выбрано.\nСтроитель (B или кнопка справа) строит здания: «Построить» и «Хозяйство». Замок — герои, лавка, ядерный удар. F1–F3: герои, рамка ЛКМ: отряд героев. Миникарта слева: щелчок двигает камеру."
+		_slot_row.visible = false
 		_bag_row.visible = false
 		return
 	var building: LaneBuilding = _selected as LaneBuilding
+	var hero: Hero = _selected as Hero
+	var own_hero: bool = hero != null and _side.heroes.has(hero)
+	_slot_row.visible = _selected == _side.builder
+	_refresh_bag(hero if own_hero else null)
 	if building != null:
 		var group_size: int = _group.filter(func(b: LaneBuilding) -> bool:
 			return is_instance_valid(b) and not b.is_dead).size()
@@ -310,38 +320,12 @@ func _refresh_info() -> void:
 		if group_size > 1:
 			_info_label.text = "Выбрано: %s ×%d — улучшение и продажа для всех\n%s" % [
 				building.building.display_name, group_size, _info_label.text]
-		var own: bool = _side.buildings.has(building)
-		_sell_button.visible = own
-		if own:
-			_sell_button.text = "Продать все (X)" if group_size > 1 \
-				else "Продать (X): +%s" % LaneSide.cost_text(_side.get_sell_price(building))
-		var next: BuildingUpgrade = building.get_next_upgrade()
-		_upgrade_button.visible = own and next != null and building.is_ready() and not building.is_upgrading()
-		if next != null:
-			var seconds: int = roundi(_side.rules.work_time(next.get_cost(), _side.rules.upgrade_time_base,
-				_side.rules.upgrade_seconds_per_100))
-			_upgrade_button.text = "Улучшить (U): %s, %d с" % [LaneSide.cost_text(next.get_cost()), seconds]
-			if group_size > 1:
-				_upgrade_button.text = "Улучшить все (U): %s за каждое" % LaneSide.cost_text(next.get_cost())
-			var gains: String = _income_text(next)
-			if not gains.is_empty():
-				_upgrade_button.text += ", " + gains
-			_upgrade_button.disabled = not _side.can_pay(next.get_cost())
+	elif hero != null:
+		_info_label.text = _hero_info(hero)
+	elif _selected == _side.builder:
+		_info_label.text = "Строитель (ваш): бессмертен, враги его не замечают. Строит здания по очереди, за линию башен не ходит.\nКнопки справа: «Построить» — войска и башни, «Хозяйство» — здания за замком. Слоты ниже — его предметы (покупаются в замке)."
 	else:
-		var hero: Hero = _selected as Hero
-		_info_label.text = _hero_info(hero) if hero != null else _trooper_info(_selected)
-		_upgrade_button.visible = false
-		_sell_button.visible = false
-		var own_hero: bool = hero != null and _side.heroes.has(hero)
-		_auto_button.visible = own_hero
-		_refresh_bag(hero if own_hero else null)
-		if own_hero:
-			var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
-			if brain != null:
-				_auto_button.text = "Автоуправление: %s" % ("вкл" + (" (ведёт сам)" if brain.active else "") \
-					if brain.auto_enabled else "выкл")
-			if _service_of != hero:
-				_rebuild_service()
+		_info_label.text = _trooper_info(_selected)
 
 
 func _building_info(building: LaneBuilding) -> String:
@@ -428,7 +412,10 @@ func _hero_info(hero: Hero) -> String:
 		roundi(hero.get_attack_damage()), hero.get_armor()])
 	lines.append("Сила %d · ловкость %d · разум %d" % [hero.get_strength(), hero.get_agility(), hero.get_intelligence()])
 	if hero.team == _side.team:
-		lines.append("ПКМ: идти / атаковать (весь отряд). Q W E R: навыки, S: стоп. Рамка ЛКМ: выбрать несколько героев. Погибший герой не возвращается сам — его покупают в замке снова, с тем же уровнем.")
+		var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
+		if brain != null:
+			lines.append("Автоуправление: %s" % (("вкл" + (", ведёт бой сам" if brain.active else "")) if brain.auto_enabled else "выкл"))
+		lines.append("ПКМ: идти / атаковать (весь отряд). Q W E R: навыки, S: стоп.")
 	return "\n".join(lines)
 
 
@@ -561,80 +548,44 @@ func _build_top_bar() -> void:
 
 
 func _build_bottom() -> void:
-	# Anchored to the bottom and growing up: the panel is as tall as its content needs.
+	# Anchored to the bottom and growing up: as tall as its content needs.
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_top = 0.0
 	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	row.alignment = BoxContainer.ALIGNMENT_END
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("separation", 4)
 	add_child(row)
 	_bottom = row
-	var build_panel := PanelContainer.new()
-	row.add_child(build_panel)
-	var build_column := VBoxContainer.new()
-	build_panel.add_child(build_column)
-	var title := Label.new()
-	title.text = "Постройки"
-	title.add_theme_font_size_override("font_size", FONT_SIZE)
-	build_column.add_child(title)
-	_build_row = HBoxContainer.new()
-	_build_row.add_theme_constant_override("separation", 4)
-	build_column.add_child(_build_row)
-	var economy_title := Label.new()
-	economy_title.text = "Хозяйство (строится за замком)"
-	economy_title.add_theme_font_size_override("font_size", FONT_SIZE)
-	build_column.add_child(economy_title)
-	_economy_row = HBoxContainer.new()
-	_economy_row.add_theme_constant_override("separation", 4)
-	build_column.add_child(_economy_row)
-	_nuke_button = _make_button("Ядерный удар (N)")
-	_nuke_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3))
-	_nuke_button.pressed.connect(func() -> void: nuke_pressed.emit())
-	var bottom_line := HBoxContainer.new()
-	bottom_line.add_theme_constant_override("separation", 4)
-	build_column.add_child(bottom_line)
-	bottom_line.add_child(_nuke_button)
-	var items_title := Label.new()
-	items_title.text = "  Предметы:"
-	items_title.add_theme_font_size_override("font_size", FONT_SIZE)
-	bottom_line.add_child(items_title)
-	_slot_row = HBoxContainer.new()
-	_slot_row.add_theme_constant_override("separation", 3)
-	bottom_line.add_child(_slot_row)
+	# Left: the minimap.
+	var map_panel := PanelContainer.new()
+	row.add_child(map_panel)
+	var map_box := CenterContainer.new()
+	map_panel.add_child(map_box)
+	_minimap = LaneMinimap.new()
+	_minimap.custom_minimum_size = MINIMAP_SIZE
+	_minimap.point_clicked.connect(func(point: Vector3) -> void: minimap_clicked.emit(point))
+	map_box.add_child(_minimap)
+	# Middle: what is selected.
 	var info_panel := PanelContainer.new()
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_panel.custom_minimum_size.x = INFO_MIN_WIDTH
+	info_panel.custom_minimum_size = Vector2(INFO_MIN_WIDTH, CARD_BUTTON.y * 3.0 + 16.0)
 	row.add_child(info_panel)
-	var info_column := VBoxContainer.new()
-	info_panel.add_child(info_column)
+	_center_column = VBoxContainer.new()
+	_center_column.add_theme_constant_override("separation", 4)
+	info_panel.add_child(_center_column)
 	_info_label = Label.new()
-	_info_label.add_theme_font_size_override("font_size", 14)
+	_info_label.add_theme_font_size_override("font_size", 13)
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	info_column.add_child(_info_label)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 6)
-	info_column.add_child(actions)
-	_upgrade_button = _make_button("Улучшить")
-	_upgrade_button.pressed.connect(func() -> void: upgrade_pressed.emit())
-	actions.add_child(_upgrade_button)
-	_sell_button = _make_button("Продать")
-	_sell_button.pressed.connect(func() -> void: sell_pressed.emit())
-	actions.add_child(_sell_button)
-	_auto_button = _make_button("Автоуправление")
-	_auto_button.tooltip_text = "Включено: герой, простоявший 10 с с полным здоровьем, сам идёт на врага, применяет все навыки и отходит домой при малом здоровье (если путь не перекрыт). Любой ваш приказ возвращает управление вам."
-	_auto_button.pressed.connect(func() -> void: hero_auto_pressed.emit())
-	_auto_button.visible = false
-	actions.add_child(_auto_button)
-	_service_grid = GridContainer.new()
-	_service_grid.add_theme_constant_override("h_separation", 4)
-	_service_grid.add_theme_constant_override("v_separation", 4)
-	info_column.add_child(_service_grid)
+	_center_column.add_child(_info_label)
+	_slot_row = HBoxContainer.new()
+	_slot_row.add_theme_constant_override("separation", 3)
+	_slot_row.visible = false
+	_center_column.add_child(_slot_row)
 	_bag_row = HBoxContainer.new()
 	_bag_row.add_theme_constant_override("separation", 3)
 	_bag_row.visible = false
-	info_column.add_child(_bag_row)
+	_center_column.add_child(_bag_row)
 	for slot: int in Hero.INVENTORY_SIZE:
 		var bag_button := _make_button("")
 		bag_button.add_theme_font_size_override("font_size", 10)
@@ -643,31 +594,153 @@ func _build_bottom() -> void:
 		bag_button.pressed.connect(func() -> void: hero_item_pressed.emit(slot))
 		_bag_row.add_child(bag_button)
 		_bag_buttons.append(bag_button)
+	# Right: the command card.
+	var card_panel := PanelContainer.new()
+	row.add_child(card_panel)
+	_service_grid = GridContainer.new()
+	_service_grid.columns = CARD_COLUMNS
+	_service_grid.add_theme_constant_override("h_separation", 3)
+	_service_grid.add_theme_constant_override("v_separation", 3)
+	card_panel.add_child(_service_grid)
 
 
 # --- Forge and bank -------------------------------------------------------------
 
-## Fills the forge or bank buttons for the selected building (or clears them).
+## What decides the card's buttons: rebuilt when it changes.
+func _make_card_key() -> String:
+	var who: String = str(_selected.get_instance_id()) if _selected != null and is_instance_valid(_selected) \
+		and not _selected.is_dead else "-"
+	return "%s|%s|%s|%d" % [who, _card_menu, _forge_class, _group.size()]
+
+
+## Fills the command card for the selection and its open menu.
 func _rebuild_service(force: bool = false) -> void:
-	var hero: Hero = _selected as Hero if _side != null and _selected is Hero and _side.heroes.has(_selected) else null
-	var building: LaneBuilding = _selected as LaneBuilding
-	var target: Unit = hero if hero != null else building
-	if target == _service_of and target != null and not force:
+	var key: String = _make_card_key()
+	if key == _card_key and not force:
 		return
-	if target != _service_of:
-		_forge_class = &""
-	_service_of = target
+	_card_key = key
+	_service_of = _selected
 	for child: Node in _service_grid.get_children():
 		child.queue_free()
 	_service_entries.clear()
+	if _side == null:
+		return
+	var unit: Unit = _selected if _selected != null and is_instance_valid(_selected) and not _selected.is_dead else null
+	if unit == null:
+		_add_service_button(func() -> String: return "Строитель\n(B)", func() -> bool: return true,
+			func() -> void: select_builder_pressed.emit(), "Выбрать строителя: он строит здания.")
+		return
+	if unit == _side.builder:
+		_build_builder_card()
+		return
+	var hero: Hero = unit as Hero
 	if hero != null:
-		_build_hero_buttons(hero)
+		if _side.heroes.has(hero):
+			_build_hero_buttons(hero)
 		return
-	if building != null and _side != null and building == _side.castle:
+	var building: LaneBuilding = unit as LaneBuilding
+	if building != null and building == _side.castle:
+		_build_castle_card()
+		return
+	if building == null or not _side.buildings.has(building):
+		return
+	_build_building_card(building)
+
+
+func _open_menu(menu: StringName) -> void:
+	_card_menu = menu
+	_rebuild_service.call_deferred(true)
+
+
+## Esc: back to the card's first page (true if a menu was open).
+func close_card_menu() -> bool:
+	if _card_menu == MENU_ROOT:
+		return false
+	_forge_class = &""
+	_open_menu(MENU_ROOT)
+	return true
+
+
+func _add_back_button() -> void:
+	_add_service_button(func() -> String: return "← Назад\n(Esc)", func() -> bool: return true,
+		func() -> void: close_card_menu(), "Назад")
+
+
+## Builder: "Построить" (troops and towers) and "Хозяйство" (behind the castle), each opening the
+## building icons.
+func _build_builder_card() -> void:
+	var list: Array[BuildingData] = _side.faction.get_build_list()
+	if _card_menu == MENU_BUILD or _card_menu == MENU_ECONOMY:
+		var economy: bool = _card_menu == MENU_ECONOMY
+		for i: int in list.size():
+			var building: BuildingData = list[i]
+			if building.behind_base != economy:
+				continue
+			var key_text: String = "Клавиша %d\n" % (i + 1) if i < LaneController.BUILD_ACTIONS.size() else ""
+			_add_service_button(func() -> String: return LaneSide.cost_text(building.get_cost()),
+				func() -> bool: return true,
+				func() -> void: build_pressed.emit(i),
+				key_text + _building_tooltip(building),
+				func() -> bool: return not _side.can_pay(building.get_cost()),
+				_build_icons[i] if i < _build_icons.size() else null)
+		_add_back_button()
+		return
+	_add_service_button(func() -> String: return "Построить", func() -> bool: return true,
+		func() -> void: _open_menu(MENU_BUILD), "Войска и башни: казармы, стрельбища, башни на линии у дороги.")
+	_add_service_button(func() -> String: return "Хозяйство", func() -> bool: return true,
+		func() -> void: _open_menu(MENU_ECONOMY), "Здания за замком: лесопилка, каменоломня, ферма, кузница, банк.")
+
+
+## Castle: heroes, the shop (builder items and potions) and the nuclear strike.
+func _build_castle_card() -> void:
+	if _card_menu == MENU_HEROES:
+		_build_hero_shop()
+		_add_back_button()
+		return
+	if _card_menu == MENU_SHOP:
 		_build_shop_buttons()
+		_add_back_button()
 		return
-	if building == null or _side == null or not _side.buildings.has(building):
+	_add_service_button(func() -> String: return "Герои", func() -> bool: return true,
+		func() -> void: _open_menu(MENU_HEROES), "Купить или вернуть героя.")
+	_add_service_button(func() -> String: return "Лавка", func() -> bool: return true,
+		func() -> void: _open_menu(MENU_SHOP), "Предметы строителя и зелья для героев.")
+	_add_service_button(
+		func() -> String:
+			return "Ядерный\nудар (N)" if _side.nuke_cooldown_left <= 0.0 else "Ядерный\n%d с" % ceili(_side.nuke_cooldown_left),
+		func() -> bool: return _side.nuke_cooldown_left <= 0.0,
+		func() -> void: nuke_pressed.emit(),
+		"Круг радиусом %.0f м: через %.1f с все юниты в нём гибнут (свои тоже), здания целы. Нельзя по базе противника. Перезарядка %d с." % [
+			_side.rules.nuke_radius, _side.rules.nuke_delay, roundi(_side.rules.nuke_cooldown)])
+
+
+## Any other own building: upgrade, sell and its service (forge, bank).
+func _build_building_card(building: LaneBuilding) -> void:
+	if _card_menu == MENU_FORGE:
+		_build_forge_buttons()
 		return
+	var group_size: int = maxi(1, _group.size())
+	_add_service_button(
+		func() -> String:
+			var next: BuildingUpgrade = building.get_next_upgrade() if is_instance_valid(building) else null
+			if next == null:
+				return "Улучшено\nдо предела"
+			return "Улучшить (U)\n%s" % LaneSide.cost_text(next.get_cost()),
+		func() -> bool:
+			if not is_instance_valid(building):
+				return false
+			var next: BuildingUpgrade = building.get_next_upgrade()
+			return next != null and building.is_ready() and not building.is_upgrading() and _side.can_pay(next.get_cost()),
+		func() -> void: upgrade_pressed.emit(),
+		_upgrade_tooltip(building, group_size))
+	_add_service_button(
+		func() -> String:
+			if group_size > 1:
+				return "Продать\nвсе (X)"
+			return "Продать (X)\n+%s" % LaneSide.cost_text(_side.get_sell_price(building)) if is_instance_valid(building) else "",
+		func() -> bool: return true,
+		func() -> void: sell_pressed.emit(),
+		"Продать здание (возвращается часть цены)")
 	match building.building.service:
 		BuildingData.Service.FORGE:
 			_build_forge_buttons()
@@ -675,32 +748,41 @@ func _rebuild_service(force: bool = false) -> void:
 			_build_bank_buttons()
 
 
-## Forge, step 1: the class of troops; step 2: its five improvements and "Назад".
+func _upgrade_tooltip(building: LaneBuilding, group_size: int) -> String:
+	var next: BuildingUpgrade = building.get_next_upgrade()
+	if next == null:
+		return "Улучшено до предела"
+	var seconds: int = roundi(_side.rules.work_time(next.get_cost(), _side.rules.upgrade_time_base,
+		_side.rules.upgrade_seconds_per_100))
+	var text: String = "Улучшить: %s, %d с (в это время здание не выпускает войска)" % [_cost_words(next.get_cost()), seconds]
+	if group_size > 1:
+		text += "\nДля всех выбранных: %s за каждое" % LaneSide.cost_text(next.get_cost())
+	var gains: String = _income_text(next)
+	if not gains.is_empty():
+		text += "\n" + gains
+	if next.skill != null:
+		text += "\nНавык воинов: %s — %s" % [next.skill.display_name, next.skill.describe()]
+	return text
+
+
+## Forge: on the building's card the four troop classes; a class opens its five improvements.
 func _build_forge_buttons() -> void:
-	if _forge_class == &"":
-		_service_grid.columns = 2
+	if _card_menu != MENU_FORGE:
 		for troop_class: StringName in LaneForge.CLASSES:
 			_add_service_button(
 				func() -> String:
 					var done: int = 0
 					for stat: StringName in LaneForge.STATS:
 						done += _side.get_research_level(troop_class, stat)
-					return "%s\nулучшений %d/%d" % [LaneForge.CLASS_NAMES[troop_class], done,
+					return "%s\n%d/%d" % [LaneForge.CLASS_NAMES[troop_class], done,
 						LaneForge.STATS.size() * _side.rules.forge_levels],
 				func() -> bool: return true,
 				func() -> void:
 					_forge_class = troop_class
-					_rebuild_service.call_deferred(true),
-				"Выбрать улучшения для класса: %s" % LaneForge.CLASS_NAMES[troop_class])
+					_open_menu(MENU_FORGE),
+				"Кузница: улучшения для класса «%s»" % LaneForge.CLASS_NAMES[troop_class])
 		return
-	_service_grid.columns = 3
 	var troop_class: StringName = _forge_class
-	_add_service_button(func() -> String: return "← Назад\n%s" % LaneForge.CLASS_NAMES[troop_class],
-		func() -> bool: return true,
-		func() -> void:
-			_forge_class = &""
-			_rebuild_service.call_deferred(true),
-		"К выбору класса войск")
 	for stat: StringName in LaneForge.STATS:
 		var tooltip: String = "%s: %s — %s" % [LaneForge.CLASS_NAMES[troop_class], LaneForge.STAT_NAMES[stat],
 			LaneForge.describe(stat)]
@@ -713,32 +795,35 @@ func _build_forge_buttons() -> void:
 				var cost: Dictionary = _side.get_research_cost(troop_class, stat)
 				return not cost.is_empty() and _side.can_pay(cost),
 			func() -> void: research_pressed.emit(troop_class, stat), tooltip)
+	_add_back_button()
 
 
-## Castle: the item shop (items go to the builder).
-func _build_shop_buttons() -> void:
-	_service_grid.columns = 3
+## Castle, "Герои": buy or bring back each hero.
+func _build_hero_shop() -> void:
 	for index: int in _side.rules.heroes.size():
 		var data: HeroData = _side.rules.heroes[index]
 		_add_service_button(
 			func() -> String:
 				if _side.has_hero(index):
-					return "%s в бою\nуровень %d" % [data.display_name, _side.heroes[index].level]
+					return "%s\nв бою" % data.display_name
 				var level: int = maxi(1, _side.get_hero_level(index))
-				return "%s %s (ур. %d)\n%dз" % ["Купить" if _side.get_hero_level(index) == 0 else "Вернуть",
-					data.display_name, level, _side.get_hero_price(index)],
+				return "%s\nур. %d, %dз" % [data.display_name, level, _side.get_hero_price(index)],
 			func() -> bool: return not _side.has_hero(index) and _side.gold >= _side.get_hero_price(index),
 			func() -> void: buy_hero_pressed.emit(index),
 			"%s: %s\nКачается до %d уровня: 3 навыка, ультимейт и пассивный навык +2 ко всем характеристикам. Опыт — за врагов, погибших рядом. Погибший герой не возвращается сам: его покупают снова, дороже на %dз за уровень, и он выходит с тем же уровнем." % [
 				data.display_name, ", ".join(data.abilities.map(func(a: AbilityData) -> String: return a.display_name)),
 				data.max_level, _side.rules.hero_price_per_level])
+
+
+## Castle, "Лавка": who buys, the builder's items and the potions.
+func _build_shop_buttons() -> void:
 	_add_service_button(
-		func() -> String: return "Покупатель:\n%s ▸" % _buyer_name(),
+		func() -> String: return "Кто: %s\n▸ сменить" % _buyer_name(),
 		func() -> bool: return true,
 		func() -> void: _next_buyer(),
 		"Кто покупает: строитель (его предметы) или живой герой (зелья). Щелчок — следующий.")
 	for item: LaneItemData in _side.rules.items:
-		_add_service_button(func() -> String: return "%s\n%dз, строителю" % [item.display_name, item.price],
+		_add_service_button(func() -> String: return "%s\n%dз" % [item.short_name, item.price],
 			func() -> bool: return _buyer >= 0 or (_side.gold >= item.price and _side.get_free_slot() >= 0),
 			func() -> void:
 				if _buyer >= 0:
@@ -753,8 +838,8 @@ func _build_shop_buttons() -> void:
 			func() -> String:
 				var hero: Hero = _buyer_hero()
 				if hero == null:
-					return "%s\n%dз, героям" % [potion.display_name, potion.cost]
-				return "%s\n%dз (есть %d/%d)" % [potion.display_name, potion.cost, hero.count_item(potion), potion.max_stack],
+					return "%s\n%dз" % [potion.short_name, potion.cost]
+				return "%s %d/%d\n%dз" % [potion.short_name, hero.count_item(potion), potion.max_stack, potion.cost],
 			func() -> bool:
 				var hero: Hero = _buyer_hero()
 				return hero == null or (hero.can_add_item(potion) and _side.gold >= potion.cost),
@@ -797,11 +882,34 @@ func show_notice(text: String) -> void:
 	_notice_left = NOTICE_TIME
 
 
-## Hero: one button per ability to cast it (Q W E R; the 5th is passive) and one to learn it.
+## Hero: Q W E R and the passive; "Повысить уровень +N" opens the abilities that can be learned
+## now; stop and the automatic control switch.
 func _build_hero_buttons(hero: Hero) -> void:
 	var count: int = hero.get_ability_count()
-	_service_grid.columns = count
 	var keys: PackedStringArray = ["Q", "W", "E", "R", ""]
+	if _card_menu == MENU_LEARN:
+		for i: int in count:
+			var ability: AbilityData = hero.get_ability(i)
+			if ability.get_max_level() <= hero.ability_levels[i]:
+				continue
+			_add_service_button(
+				func() -> String:
+					if not is_instance_valid(hero):
+						return ""
+					var next: int = hero.ability_levels[i] + 1
+					if next > ability.get_max_level():
+						return "%s\nмакс." % ability.short_name
+					if hero.level < ability.get_required_hero_level(next):
+						return "%s\nс ур. %d" % [ability.short_name, ability.get_required_hero_level(next)]
+					return "%s\nур. %d" % [ability.short_name if ability.is_passive() else "+ " + ability.short_name, next],
+				func() -> bool: return is_instance_valid(hero) and hero.can_learn_ability(i),
+				func() -> void:
+					hero_learn_pressed.emit(i)
+					if is_instance_valid(hero) and hero.skill_points <= 1:
+						close_card_menu(),
+				"Изучить «%s»\n%s" % [ability.display_name, ability.description])
+		_add_back_button()
+		return
 	for i: int in count:
 		var ability: AbilityData = hero.get_ability(i)
 		_add_service_button(
@@ -809,61 +917,73 @@ func _build_hero_buttons(hero: Hero) -> void:
 				if not is_instance_valid(hero):
 					return ""
 				var level: int = hero.ability_levels[i]
-				var head: String = "%s %s" % [keys[i] if i < keys.size() else "", ability.short_name]
 				if ability.is_passive():
-					return "%s\n+%d всем, ур. %d" % [ability.short_name, ability.passive_all_attributes * level, level]
+					return "%s\nур. %d" % [ability.short_name, level]
+				var head: String = "%s %s" % [keys[i] if i < keys.size() else "", ability.short_name]
 				if level == 0:
-					return head + "\nне изучен"
+					return head + "\n—"
 				var cooldown: float = hero.get_cooldown_left(i)
-				return "%s %d\n%s" % [head, level, ("%d с" % ceili(cooldown)) if cooldown > 0.0 \
+				return "%s\n%s" % [head, ("%d с" % ceili(cooldown)) if cooldown > 0.0 \
 					else "%d маны" % roundi(ability.get_mana_cost(level))],
-			func() -> bool: return is_instance_valid(hero) and not ability.is_passive() and hero.get_cast_problem(i).is_empty(),
+			func() -> bool: return is_instance_valid(hero) and not ability.is_passive() and hero.ability_levels[i] > 0,
 			func() -> void: hero_ability_pressed.emit(i),
-			"%s\n%s" % [ability.display_name, ability.description])
-	for i: int in count:
-		var ability: AbilityData = hero.get_ability(i)
-		_add_service_button(
-			func() -> String:
-				if not is_instance_valid(hero):
-					return ""
-				var next: int = hero.ability_levels[i] + 1
-				if next > ability.get_max_level():
-					return "макс."
-				return "+ изучить\n(ур. героя %d)" % ability.get_required_hero_level(next),
-			func() -> bool: return is_instance_valid(hero) and hero.can_learn_ability(i),
-			func() -> void: hero_learn_pressed.emit(i),
-			"Потратить очко навыков на «%s»" % ability.display_name)
+			"%s (уровень навыка %d)\n%s" % [ability.display_name, hero.ability_levels[i], ability.description],
+			func() -> bool: return is_instance_valid(hero) and not hero.get_cast_problem(i).is_empty())
+	_add_service_button(
+		func() -> String:
+			var points: int = hero.skill_points if is_instance_valid(hero) else 0
+			return "Повысить\nуровень +%d" % points if points > 0 else "Повысить\nуровень",
+		func() -> bool: return is_instance_valid(hero) and hero.skill_points > 0,
+		func() -> void: _open_menu(MENU_LEARN),
+		"Очки навыков: открыть навыки, которые можно изучить сейчас. Число — сколько очков свободно.")
+	_add_service_button(func() -> String: return "Стоп\n(S)", func() -> bool: return true,
+		func() -> void: hero_stop_pressed.emit(), "Остановить выбранных героев")
+	_add_service_button(
+		func() -> String:
+			var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain if is_instance_valid(hero) else null
+			return "Авто:\n%s" % ("вкл" if brain != null and brain.auto_enabled else "выкл"),
+		func() -> bool: return true,
+		func() -> void: hero_auto_pressed.emit(),
+		"Автоуправление. Включено: герой, простоявший 10 с с полным здоровьем, сам идёт на врага, применяет все навыки и отходит домой при малом здоровье (если путь не перекрыт). Любой ваш приказ возвращает управление вам.")
 
 
 func _build_bank_buttons() -> void:
-	_service_grid.columns = 2
 	_add_service_button(
-		func() -> String: return "Купить доход: +%d золота за волну\nза %dз" % [
+		func() -> String: return "Доход +%d\n%dз" % [
 			_side.rules.bank_income_amount, _side.get_bank_income_price()],
 		func() -> bool: return _side.gold >= _side.get_bank_income_price(),
 		func() -> void: bank_pressed.emit(&"income", &""),
 		"Каждая покупка дороже предыдущей на %d золота" % _side.rules.bank_income_price_step)
-	_add_service_button(func() -> String: return "Куплено дохода: +%d" % _side.bought_income,
-		func() -> bool: return false, func() -> void: pass, "")
 	for kind: StringName in [&"wood", &"stone", &"food"]:
 		var lot: int = _side.rules.bank_lot
 		_add_service_button(
-			func() -> String: return "Продать %d %s\n→ %dз" % [lot, LaneSide.RESOURCE_NAMES[kind],
+			func() -> String: return "Продать %d%s\n+%dз" % [lot, LaneSide.RESOURCE_MARKS[kind],
 				int(_side.rules.bank_sell_price[kind])],
 			func() -> bool: return _side.get_amount(kind) >= lot,
 			func() -> void: bank_pressed.emit(&"sell", kind), "Продажа невыгодная")
 		_add_service_button(
-			func() -> String: return "Купить %d %s\nза %dз" % [lot, LaneSide.RESOURCE_NAMES[kind],
+			func() -> String: return "Купить %d%s\n%dз" % [lot, LaneSide.RESOURCE_MARKS[kind],
 				int(_side.rules.bank_buy_price[kind])],
 			func() -> bool: return _side.gold >= int(_side.rules.bank_buy_price[kind]),
 			func() -> void: bank_pressed.emit(&"buy", kind), "Покупка дорогая")
 
 
 ## `dim` (optional): the button looks faded while it returns true (it stays clickable).
+## A square button of the command card; `icon` (optional) is drawn above the text.
 func _add_service_button(text: Callable, enabled: Callable, pressed: Callable, tooltip: String,
-		dim: Callable = Callable()) -> void:
+		dim: Callable = Callable(), icon: Texture2D = null) -> void:
 	var button := _make_button(text.call())
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 10)
+	button.custom_minimum_size = CARD_BUTTON
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.clip_text = true
+	if icon != null:
+		button.icon = icon
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
 	button.tooltip_text = tooltip
 	button.pressed.connect(pressed)
 	_service_grid.add_child(button)

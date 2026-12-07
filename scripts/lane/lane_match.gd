@@ -101,6 +101,11 @@ func _ready() -> void:
 	hud.hero_card_pressed.connect(controller.focus_hero)
 	hud.squad_member_pressed.connect(controller.set_active_hero)
 	hud.hero_auto_pressed.connect(controller.toggle_hero_auto)
+	hud.hero_stop_pressed.connect(controller.stop_squad)
+	hud.select_builder_pressed.connect(controller.select_builder)
+	hud.minimap_clicked.connect(camera_rig.focus_on)
+	controller.notice.connect(hud.show_notice)
+	hud.is_busy_aiming = controller.is_placing
 	hud.buy_potion_pressed.connect(func(item: ItemData, hero_index: int) -> void:
 		_report(player.buy_potion(item, hero_index)))
 	hud.hero_item_pressed.connect(controller.use_hero_item)
@@ -151,6 +156,8 @@ func start(index: int) -> void:
 	navigation_region.bake_navigation_mesh(false)
 	controller.side = player
 	hud.set_player_side(player)
+	var forest: LaneForest = navigation_region.get_node_or_null("Forest") as LaneForest
+	hud.setup_minimap(forest.blocks if forest != null else [] as Array[Rect2], [player, enemy] as Array[LaneSide], camera_rig)
 	camera_rig.center_target = player.castle
 	camera_rig.focus_on(player.castle.global_position + Vector3(14.0, 0.0, 0.0))
 	player.start()

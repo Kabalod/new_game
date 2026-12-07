@@ -85,7 +85,7 @@ func _shoot(slot: int, wand: LaneItemData) -> void:
 	var best_gap: float = INF
 	var best_free: bool = false
 	for other: Unit in UnitGrid.units_near(get_tree(), here, wand.attack_range + _unit.data.body_radius):
-		if other.is_dead or not _unit.is_hostile_to(other) or other.is_invisible():
+		if other.is_dead or not _unit.is_hostile_to(other) or other.is_invisible() or other.is_invulnerable():
 			continue
 		var gap: float = _unit.edge_distance_to(other)
 		if gap > wand.attack_range:

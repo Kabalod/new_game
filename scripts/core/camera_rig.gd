@@ -91,6 +91,11 @@ func _process(delta: float) -> void:
 	_update_camera()
 
 
+## Current distance of the camera (bigger = sees more), for the minimap's view frame.
+func get_zoom() -> float:
+	return _zoom
+
+
 ## WASD moves the camera unless a unit that uses those keys is selected (the lane hero).
 func set_wasd_enabled(value: bool) -> void:
 	_wasd_enabled = value

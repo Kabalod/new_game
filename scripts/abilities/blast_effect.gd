@@ -19,6 +19,8 @@ extends AbilityEffect
 
 func get_cast_problem(caster: Unit) -> String:
 	if caster.find_nearest_hostile(cast_range) == null:
+		if caster.find_invulnerable_hostile(cast_range) != null:
+			return "Цель неуязвима"
 		return "Нет врага ближе %d м" % roundi(cast_range)
 	return ""
 
