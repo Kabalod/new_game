@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/lane/lane_controller.gd" id="5_wq7l1"]
 [ext_resource type="Script" path="res://scripts/ui/lane_hud.gd" id="6_gre1r"]
 [ext_resource type="Script" path="res://scripts/ui/escape_to_menu.gd" id="7_gwjch"]
+[ext_resource type="Script" path="res://scripts/lane/lane_forest.gd" id="8_forst"]
 
 [sub_resource type="Environment" id="Environment_faief"]
 background_mode = 1
@@ -35,7 +36,7 @@ albedo_color = Color(0.5, 0.42, 0.3, 1)
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_yo1tr"]
 material = SubResource("StandardMaterial3D_rmck6")
-size = Vector2(104, 8)
+size = Vector2(104, 14)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_aybdq"]
 transparency = 1
@@ -87,6 +88,9 @@ shape = SubResource("BoxShape3D_2aigm")
 mesh = SubResource("BoxMesh_n70gj")
 
 [node name="Buildings" type="Node3D" parent="NavigationRegion3D" unique_id=1541626913]
+
+[node name="Forest" type="Node3D" parent="NavigationRegion3D" unique_id=1873420561]
+script = ExtResource("8_forst")
 
 [node name="Decor" type="Node3D" parent="." unique_id=510788444]
 

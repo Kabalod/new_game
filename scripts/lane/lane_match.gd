@@ -17,6 +17,11 @@ extends Node3D
 ## Where each side may build (X and Z on the ground).
 @export var player_zone: Rect2 = Rect2(-48.0, -20.0, 24.0, 40.0)
 @export var enemy_zone: Rect2 = Rect2(24.0, -20.0, 24.0, 40.0)
+## Gathering zone of each side at the start of the road: troops pass it, then take the road.
+@export var player_rally: Vector3 = Vector3(-20.0, 0.0, 0.0)
+@export var enemy_rally: Vector3 = Vector3(20.0, 0.0, 0.0)
+## Radius of a gathering zone, meters (troops count it as passed inside it).
+@export_range(1.0, 10.0, 0.5) var rally_radius: float = 3.5
 @export_group("Parts")
 @export var controller: LaneController
 @export var hud: LaneHud
@@ -53,9 +58,9 @@ func start(index: int) -> void:
 		func(f: FactionData) -> bool: return f != player_faction)
 	var enemy_faction: FactionData = others.pick_random() if not others.is_empty() else player_faction
 	player = _make_side("PlayerSide", Unit.Team.PLAYER, player_faction, rules.player_color, player_zone,
-		1.0, player_castle_point.global_position)
+		1.0, player_castle_point.global_position, player_rally)
 	enemy = _make_side("EnemySide", Unit.Team.ENEMY, enemy_faction, rules.enemy_color, enemy_zone,
-		-1.0, enemy_castle_point.global_position)
+		-1.0, enemy_castle_point.global_position, enemy_rally)
 	player.enemy = enemy
 	enemy.enemy = player
 	var ai := LaneAI.new()
@@ -76,14 +81,36 @@ func start(index: int) -> void:
 
 
 func _make_side(side_name: String, team: Unit.Team, faction: FactionData, color: Color, zone: Rect2,
-		direction: float, castle_point: Vector3) -> LaneSide:
+		direction: float, castle_point: Vector3, rally: Vector3) -> LaneSide:
 	var side := LaneSide.new()
 	side.name = side_name
 	side.setup(team, faction, rules, color, zone, direction, building_scene, buildings_root, units_root)
+	side.rally_point = rally
+	side.rally_radius = rally_radius
 	add_child(side)
 	side.place_castle(castle_point)
 	side.buildings_changed.connect(_request_rebake)
+	_add_rally_mark(rally, color)
 	return side
+
+
+## A see-through circle of the side's color on the ground: its gathering zone.
+func _add_rally_mark(point: Vector3, color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(color, 0.3)
+	var disc := CylinderMesh.new()
+	disc.top_radius = rally_radius
+	disc.bottom_radius = rally_radius
+	disc.height = 0.02
+	disc.material = material
+	var mark := MeshInstance3D.new()
+	mark.name = "RallyMark"
+	mark.mesh = disc
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mark)
+	mark.global_position = point + Vector3(0.0, 0.03, 0.0)
 
 
 func _process(delta: float) -> void:

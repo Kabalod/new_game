@@ -31,6 +31,9 @@ var zone: Rect2 = Rect2()
 var forward: float = 1.0
 var enemy: LaneSide
 var color: Color = Color.WHITE
+## Gathering zone at the start of the road: troops pass it on the way to the enemy.
+var rally_point: Vector3 = Vector3.ZERO
+var rally_radius: float = 3.5
 
 var _building_scene: PackedScene
 var _buildings_root: Node3D
@@ -220,6 +223,8 @@ func _spawn_trooper(building: LaneBuilding) -> void:
 	var soldier := LaneSoldier.new()
 	soldier.name = "LaneSoldier"
 	soldier.goal = enemy.castle.global_position if enemy != null and enemy.castle != null else Vector3.ZERO
+	soldier.rally = rally_point
+	soldier.rally_radius = rally_radius
 	soldier.source_name = data.display_name
 	soldier.skills = building.get_troop_skills()
 	unit.add_child(soldier)
