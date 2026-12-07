@@ -102,14 +102,13 @@ var _auto_button: Button
 ## The active hero's bag (6 slots), under its abilities.
 var _bag_row: HBoxContainer
 var _bag_buttons: Array[Button] = []
-## Castle shop: who buys (−1 = the builder, else a hero index in LaneSide.heroes).
-var _buyer: int = -1
 ## The text above the bottom panel ("Этот персонаж не может купить предмет").
 var _notice_label: Label
 var _notice_left: float = 0.0
 
 const NOTICE_TIME: float = 2.5
 const CANT_BUY_TEXT: String = "Этот персонаж не может купить предмет"
+const NO_BUYER_TEXT: String = "У замка никого нет: выберите строителя или героя и ПКМ по замку"
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -323,7 +322,7 @@ func _refresh_info() -> void:
 	elif hero != null:
 		_info_label.text = _hero_info(hero)
 	elif _selected == _side.builder:
-		_info_label.text = "Строитель (ваш): бессмертен, враги его не замечают. Строит здания по очереди, за линию башен не ходит.\nКнопки справа: «Построить» — войска и башни, «Хозяйство» — здания за замком. Слоты ниже — его предметы (покупаются в замке)."
+		_info_label.text = "Строитель (ваш): бессмертен, враги его не замечают. Строит здания в том порядке, в каком их поставили; за линию башен не ходит.\nПКМ — идти и стоять там (новая постройка снова отправит строить), ПКМ по замку — к лавке. «Построить», «Хозяйство», «Лавка» — справа. Слоты ниже — его предметы."
 	else:
 		_info_label.text = _trooper_info(_selected)
 
@@ -669,6 +668,10 @@ func _add_back_button() -> void:
 ## Builder: "Построить" (troops and towers) and "Хозяйство" (behind the castle), each opening the
 ## building icons.
 func _build_builder_card() -> void:
+	if _card_menu == MENU_SHOP:
+		_build_shop_buttons()
+		_add_back_button()
+		return
 	var list: Array[BuildingData] = _side.faction.get_build_list()
 	if _card_menu == MENU_BUILD or _card_menu == MENU_ECONOMY:
 		var economy: bool = _card_menu == MENU_ECONOMY
@@ -689,6 +692,7 @@ func _build_builder_card() -> void:
 		func() -> void: _open_menu(MENU_BUILD), "Войска и башни: казармы, стрельбища, башни на линии у дороги.")
 	_add_service_button(func() -> String: return "Хозяйство", func() -> bool: return true,
 		func() -> void: _open_menu(MENU_ECONOMY), "Здания за замком: лесопилка, каменоломня, ферма, кузница, банк.")
+	_add_shop_entry(_side.builder)
 
 
 ## Castle: heroes, the shop (builder items and potions) and the nuclear strike.
@@ -815,64 +819,62 @@ func _build_hero_shop() -> void:
 				data.max_level, _side.rules.hero_price_per_level])
 
 
-## Castle, "Лавка": who buys, the builder's items and the potions.
+## "Лавка" (castle card, or the builder's / a hero's card at the castle): what is sold. The buyer
+## is whoever stands at the castle (LaneSide.get_shop_buyer, red arrow over it); the other kind of
+## goods is faded and says it can't be bought.
 func _build_shop_buttons() -> void:
-	_add_service_button(
-		func() -> String: return "Кто: %s\n▸ сменить" % _buyer_name(),
-		func() -> bool: return true,
-		func() -> void: _next_buyer(),
-		"Кто покупает: строитель (его предметы) или живой герой (зелья). Щелчок — следующий.")
 	for item: LaneItemData in _side.rules.items:
 		_add_service_button(func() -> String: return "%s\n%dз" % [item.short_name, item.price],
-			func() -> bool: return _buyer >= 0 or (_side.gold >= item.price and _side.get_free_slot() >= 0),
+			func() -> bool:
+				var buyer: Unit = _side.get_shop_buyer()
+				return buyer != _side.builder or (_side.gold >= item.price and _side.get_free_slot() >= 0),
 			func() -> void:
-				if _buyer >= 0:
+				var buyer: Unit = _side.get_shop_buyer()
+				if buyer == null:
+					show_notice(NO_BUYER_TEXT)
+				elif buyer != _side.builder:
 					show_notice(CANT_BUY_TEXT)
 				else:
 					buy_item_pressed.emit(item),
-			"%s — %d золота\n%s\nПредмет получает только строитель (%d слотов), героям он не продаётся." % [
+			"%s — %d золота\n%s\nТолько для строителя (%d слотов): он должен стоять у замка." % [
 				item.display_name, item.price, item.description, _side.rules.item_slots],
-			func() -> bool: return _buyer >= 0)
+			func() -> bool: return _side.get_shop_buyer() != _side.builder)
 	for potion: ItemData in _side.rules.potions:
 		_add_service_button(
 			func() -> String:
-				var hero: Hero = _buyer_hero()
+				var hero: Hero = _side.get_shop_buyer() as Hero
 				if hero == null:
 					return "%s\n%dз" % [potion.short_name, potion.cost]
 				return "%s %d/%d\n%dз" % [potion.short_name, hero.count_item(potion), potion.max_stack, potion.cost],
 			func() -> bool:
-				var hero: Hero = _buyer_hero()
+				var hero: Hero = _side.get_shop_buyer() as Hero
 				return hero == null or (hero.can_add_item(potion) and _side.gold >= potion.cost),
 			func() -> void:
-				if _buyer_hero() == null:
+				var buyer: Unit = _side.get_shop_buyer()
+				var hero: Hero = buyer as Hero
+				if buyer == null:
+					show_notice(NO_BUYER_TEXT)
+				elif hero == null:
 					show_notice(CANT_BUY_TEXT)
 				else:
-					buy_potion_pressed.emit(potion, _buyer),
-			potion.get_tooltip() + "\nТолько для героев: зелье попадает в сумку героя-покупателя; пьётся щелчком по нему в сумке.",
-			func() -> bool: return _buyer_hero() == null)
+					buy_potion_pressed.emit(potion, _side.heroes.find(hero)),
+			potion.get_tooltip() + "\nТолько для героев: зелье попадает в сумку героя, который стоит у замка; пьётся щелчком в сумке.",
+			func() -> bool: return not (_side.get_shop_buyer() is Hero))
 
 
-## The buyer: −1 = the builder, otherwise the index of a living hero (a dead one falls back to the builder).
-func _buyer_hero() -> Hero:
-	if _buyer >= 0 and not _side.has_hero(_buyer):
-		_buyer = -1
-	return _side.heroes[_buyer] if _buyer >= 0 else null
-
-
-func _buyer_name() -> String:
-	var hero: Hero = _buyer_hero()
-	return "Строитель" if hero == null else hero.data.display_name
-
-
-## Builder → living heroes in order → builder.
-func _next_buyer() -> void:
-	var start: int = _buyer + 1
-	_buyer = -1
-	for index: int in range(start, _side.heroes.size()):
-		if _side.has_hero(index):
-			_buyer = index
-			break
-	_refresh()
+## "Лавка" on the builder's or a hero's card: bright when it stands at the castle; opens the shop
+## with it as the buyer.
+func _add_shop_entry(unit: Unit) -> void:
+	_add_service_button(func() -> String: return "Лавка",
+		func() -> bool: return true,
+		func() -> void:
+			if not _side.is_at_shop(unit):
+				show_notice("Подойдите к замку: ПКМ по замку")
+				return
+			_side.set_shop_buyer(unit)
+			_open_menu(MENU_SHOP),
+		"Покупки в замке. Светится, когда этот персонаж стоит у замка (ПКМ по замку — подойти).",
+		func() -> bool: return not _side.is_at_shop(unit))
 
 
 ## A short text right above the bottom panel (and the squad window), for a few seconds.
@@ -887,6 +889,10 @@ func show_notice(text: String) -> void:
 func _build_hero_buttons(hero: Hero) -> void:
 	var count: int = hero.get_ability_count()
 	var keys: PackedStringArray = ["Q", "W", "E", "R", ""]
+	if _card_menu == MENU_SHOP:
+		_build_shop_buttons()
+		_add_back_button()
+		return
 	if _card_menu == MENU_LEARN:
 		for i: int in count:
 			var ability: AbilityData = hero.get_ability(i)
@@ -945,6 +951,7 @@ func _build_hero_buttons(hero: Hero) -> void:
 		func() -> bool: return true,
 		func() -> void: hero_auto_pressed.emit(),
 		"Автоуправление. Включено: герой, простоявший 10 с с полным здоровьем, сам идёт на врага, применяет все навыки и отходит домой при малом здоровье (если путь не перекрыт). Любой ваш приказ возвращает управление вам.")
+	_add_shop_entry(hero)
 
 
 func _build_bank_buttons() -> void:
@@ -988,6 +995,8 @@ func _add_service_button(text: Callable, enabled: Callable, pressed: Callable, t
 	button.pressed.connect(pressed)
 	_service_grid.add_child(button)
 	_service_entries.append({"button": button, "text": text, "enabled": enabled, "dim": dim})
+	button.disabled = not enabled.call()
+	button.modulate = Color(1.0, 1.0, 1.0, 0.45) if dim.is_valid() and dim.call() else Color.WHITE
 
 
 func _build_choice_overlay() -> void:

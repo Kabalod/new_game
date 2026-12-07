@@ -43,6 +43,8 @@ extends Resource
 ## Sold at the castle; the builder carries them.
 @export var items: Array[LaneItemData] = []
 @export_range(1, 12) var item_slots: int = 6
+## The builder or a hero buys at the castle only when its edge is this close to the castle's edge, meters.
+@export_range(1.0, 30.0, 0.5) var shop_range: float = 5.0
 ## Share of the price paid back when an item is sold at the castle.
 @export_range(0.0, 1.0, 0.05) var item_sell_share: float = 0.5
 ## Building time: base seconds plus seconds per 100 resources of its price (gold + wood + stone).

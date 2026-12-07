@@ -374,6 +374,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		_order_squad(order_click.position)
 		get_viewport().set_input_as_handled()
 		return
+	if order_click != null and order_click.pressed and order_click.button_index == MOUSE_BUTTON_RIGHT \
+			and _builder_selected():
+		_order_builder(order_click.position)
+		get_viewport().set_input_as_handled()
+		return
 	if _handle_frame(event):
 		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
@@ -520,12 +525,51 @@ func toggle_hero_auto() -> void:
 		message.emit("Автоуправление %s: %s" % [selected.data.display_name, "вкл" if brain.auto_enabled else "выкл"])
 
 
-## RMB with heroes selected: the squad attacks the enemy under the mouse, or walks there.
+func _builder_selected() -> bool:
+	return side != null and side.builder != null and selected == side.builder and not side.builder.is_dead
+
+
+## RMB with the builder selected: it walks there and stays (on the own castle: becomes its buyer).
+func _order_builder(screen_position: Vector2) -> void:
+	var brain: LaneBuilder = side.builder.get_node_or_null("LaneBuilder") as LaneBuilder
+	if brain == null:
+		return
+	var unit: Unit = _unit_at(screen_position)
+	if unit != null and unit == side.castle:
+		side.set_shop_buyer(side.builder)
+		brain.order_move(shop_point(side.builder))
+		message.emit("Строитель идёт к замку за покупками")
+		return
+	var point: Variant = _ground_point(screen_position)
+	if point != null:
+		brain.order_move(point)
+
+
+## The spot at the castle's edge facing `unit`, where it can buy.
+func shop_point(unit: Unit) -> Vector3:
+	var castle: Unit = side.castle
+	var away: Vector3 = unit.global_position - castle.global_position
+	away.y = 0.0
+	if away.length() < 0.01:
+		away = Vector3(-side.forward, 0.0, 0.0)
+	return castle.global_position + away.normalized() * (castle.data.body_radius + unit.data.body_radius + 1.0)
+
+
+## RMB with heroes selected: the squad attacks the enemy under the mouse, or walks there; RMB on the
+## own castle sends them to it and makes the active hero the buyer.
 func _order_squad(screen_position: Vector2) -> void:
 	var unit: Unit = _unit_at(screen_position)
 	var point: Variant = _ground_point(screen_position)
 	if unit != null and unit.team != side.team and unit.is_invulnerable():
 		notice.emit("Цель неуязвима")
+		return
+	if unit != null and unit == side.castle:
+		var buyer: Hero = selected as Hero if selected is Hero else null
+		if buyer != null:
+			side.set_shop_buyer(buyer)
+		for hero: Hero in _live_squad():
+			_take_control(hero)
+			hero.order_move(shop_point(hero))
 		return
 	for hero: Hero in _live_squad():
 		_take_control(hero)
@@ -561,7 +605,41 @@ func _clear_group() -> void:
 	group_changed.emit(group)
 
 
+## The red arrow over the castle's buyer, shown while the castle or the buyer is selected.
+var _shop_arrow: MeshInstance3D
+var _arrow_time: float = 0.0
+const ARROW_HEIGHT: float = 3.2
+
+
+func _update_shop_arrow(delta: float) -> void:
+	if _shop_arrow == null:
+		_shop_arrow = MeshInstance3D.new()
+		_shop_arrow.name = "ShopArrow"
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.45
+		cone.bottom_radius = 0.0
+		cone.height = 0.9
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(1.0, 0.12, 0.1)
+		material.no_depth_test = true
+		cone.material = material
+		_shop_arrow.mesh = cone
+		_shop_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_shop_arrow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_shop_arrow)
+	var buyer: Unit = side.get_shop_buyer() if side != null else null
+	var show: bool = buyer != null and selected != null and is_instance_valid(selected) \
+		and (selected == side.castle or selected == buyer)
+	_shop_arrow.visible = show
+	if show:
+		_arrow_time += delta
+		_shop_arrow.global_position = buyer.get_global_transform_interpolated().origin \
+			+ Vector3(0.0, ARROW_HEIGHT + sin(_arrow_time * 5.0) * 0.2, 0.0)
+
+
 func _process(_delta: float) -> void:
+	_update_shop_arrow(_delta)
 	if is_placing():
 		_update_ghost()
 
@@ -610,6 +688,9 @@ func _try_place(screen_position: Vector2, keep_placing: bool) -> void:
 	if not problem.is_empty():
 		message.emit(problem)
 		return
+	var brain: LaneBuilder = side.builder.get_node_or_null("LaneBuilder") as LaneBuilder if side.builder != null else null
+	if brain != null:
+		brain.resume_work()
 	if not keep_placing or not side.can_pay(building.get_cost()):
 		cancel_placement()
 

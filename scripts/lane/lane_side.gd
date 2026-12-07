@@ -51,6 +51,8 @@ var research: Dictionary = {}
 var economy_zone: Rect2 = Rect2()
 ## The side's builder (one, can't be hurt, enemies ignore him).
 var builder: Unit = null
+## Chosen buyer at the castle (see get_shop_buyer).
+var shop_buyer: Unit = null
 ## The side's heroes, one entry per LaneRules.heroes (null = not bought yet, or dead).
 var heroes: Array[Hero] = []
 ## Per hero: level, experience and abilities it died with (empty = never bought); it comes back
@@ -452,22 +454,48 @@ func get_builder_limit_x() -> float:
 	return limit
 
 
-## The nearest site nobody works on, now given to `unit` (or null).
+## The oldest site nobody works on (sites are built in the order they were placed), now given
+## to `unit` (or null).
 func take_build_job(unit: Unit) -> LaneBuilding:
-	var best: LaneBuilding = null
-	var best_distance: float = INF
 	for site: LaneBuilding in get_sites():
 		var taken: bool = site.builder != null and is_instance_valid(site.builder) \
 			and not site.builder.is_dead and site.builder != unit
-		if taken:
-			continue
-		var distance: float = UnitMover.flat_distance(unit.global_position, site.global_position)
-		if distance < best_distance:
-			best = site
-			best_distance = distance
-	if best != null:
-		best.builder = unit
-	return best
+		if not taken:
+			site.builder = unit
+			return site
+	return null
+
+
+## The builder and living heroes standing at the castle (they can buy there).
+func get_shop_customers() -> Array[Unit]:
+	var result: Array[Unit] = []
+	if castle == null or castle.is_dead:
+		return result
+	var everyone: Array[Unit] = [builder]
+	everyone.append_array(heroes)
+	for unit: Unit in everyone:
+		if is_at_shop(unit):
+			result.append(unit)
+	return result
+
+
+func is_at_shop(unit: Unit) -> bool:
+	return unit != null and is_instance_valid(unit) and not unit.is_dead and castle != null \
+		and not castle.is_dead and unit.edge_distance_to(castle) <= rules.shop_range
+
+
+## Who buys at the castle now: the chosen buyer if it stands there, else the first one standing
+## there (null = nobody at the castle). The red arrow shows it.
+func get_shop_buyer() -> Unit:
+	if is_at_shop(shop_buyer):
+		return shop_buyer
+	var customers: Array[Unit] = get_shop_customers()
+	return customers[0] if not customers.is_empty() else null
+
+
+## The player picks the buyer: RMB on the castle with the unit selected, or "Лавка" on its card.
+func set_shop_buyer(unit: Unit) -> void:
+	shop_buyer = unit
 
 
 ## Where the idle builder waits: behind the castle.

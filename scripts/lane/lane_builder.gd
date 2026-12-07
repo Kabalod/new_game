@@ -1,8 +1,10 @@
 class_name LaneBuilder
 extends Node
-## Brain of the builder of the "Битва баз" mode. Child of the builder unit. Takes the nearest
-## building site of its side, walks up to it and builds it (LaneBuilding.add_work); with nothing
-## to build it waits behind the castle. Never goes past the tower lines toward the enemy.
+## Brain of the builder of the "Битва баз" mode. Child of the builder unit. Takes the building
+## sites of its side in the order they were placed, walks up to each and builds it
+## (LaneBuilding.add_work); with nothing to build it waits behind the castle. The player can
+## send it anywhere (RMB): it goes there and stays (to buy at the castle or to guard with the wand)
+## until a new building is placed. Never goes past the tower lines toward the enemy.
 
 ## Builds when its edge is this close to the site's edge, meters.
 const WORK_REACH: float = 1.2
@@ -13,7 +15,7 @@ const SWING_SPEED: float = 9.0
 const SWING_SIZE: float = 0.12
 
 ## Errands the player gives (they come before building): put an item down, pick a chest up.
-enum Task { NONE, DROP, PICK_UP }
+enum Task { NONE, DROP, PICK_UP, MOVE }
 
 ## Does the errand when this close to its spot, meters.
 const TASK_REACH: float = 1.0
@@ -31,6 +33,8 @@ var _unit: Unit
 var _look_left: float = 0.0
 var _walking_to: Vector3 = Vector3.INF
 var _swing: float = 0.0
+## Sent somewhere by the player: stays there and doesn't build until resume_work().
+var holding: bool = false
 
 
 func _ready() -> void:
@@ -54,6 +58,21 @@ func give_task(kind: Task, point: Vector3, slot: int = -1, chest: ItemChest = nu
 	_walking_to = Vector3.INF
 
 
+## RMB: walk to `point` and stay there (the current site waits in the queue).
+func order_move(point: Vector3) -> void:
+	give_task(Task.MOVE, _clamp(point))
+	holding = true
+
+
+## A new building was placed: back to building (and home when idle).
+func resume_work() -> void:
+	holding = false
+	if task == Task.MOVE:
+		task = Task.NONE
+		_walking_to = Vector3.INF
+	_look_left = 0.0
+
+
 ## Walks to the errand's spot and does it. Returns true while there is an errand.
 func _do_task() -> bool:
 	if task == Task.NONE:
@@ -66,8 +85,12 @@ func _do_task() -> bool:
 		return false
 	if UnitMover.flat_distance(_unit.global_position, task_point) > TASK_REACH + _unit.data.body_radius:
 		_go_to(task_point)
+		if task == Task.MOVE and _walking_to != Vector3.INF and _unit.current_order == Unit.Order.STOP:
+			task = Task.NONE  # as close as it can get
 		return true
-	if task == Task.DROP:
+	if task == Task.MOVE:
+		pass
+	elif task == Task.DROP:
 		side.put_item_down(task_slot, task_point)
 	else:
 		side.take_item(task_chest)
@@ -89,6 +112,9 @@ func _physics_process(delta: float) -> void:
 		_go_to(_clamp(here))
 		return
 	if _do_task():
+		_set_swing(0.0)
+		return
+	if holding:
 		_set_swing(0.0)
 		return
 	if job != null and (not is_instance_valid(job) or job.is_dead or job.is_ready()):
