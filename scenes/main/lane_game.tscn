@@ -73,6 +73,8 @@ environment = SubResource("Environment_faief")
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1501268112]
 transform = Transform3D(0.81915206, -0.46984634, 0.32898995, 0, 0.57357645, 0.81915206, -0.57357645, -0.6710101, 0.46984634, 0, 0, 0)
 shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 80.0
 
 [node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=1539253422]
 navigation_mesh = SubResource("NavigationMesh_bkwgq")

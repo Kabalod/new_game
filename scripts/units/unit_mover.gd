@@ -169,13 +169,18 @@ func _find_attack_slot(target: Unit) -> bool:
 
 
 func _is_spot_free(spot: Vector3, target: Unit) -> bool:
-	for node: Node in _unit.get_tree().get_nodes_in_group(Unit.GROUP):
-		var other: Unit = node as Unit
-		if other == null or other == _unit or other == target:
+	var tree: SceneTree = _unit.get_tree()
+	var reach: float = (UnitGrid.get_max_radius(tree) + _unit.data.body_radius) * SLOT_CLEARANCE
+	for other: Unit in UnitGrid.units_near(tree, spot, _unit.data.body_radius):
+		if other == _unit or other == target:
 			continue
 		var clearance: float = (other.data.body_radius + _unit.data.body_radius) * SLOT_CLEARANCE
 		if flat_distance(spot, other.global_position) < clearance:
 			return false
+	for other: Unit in UnitGrid.claims_near(tree, spot, reach):
+		if other == _unit or other == target:
+			continue
+		var clearance: float = (other.data.body_radius + _unit.data.body_radius) * SLOT_CLEARANCE
 		var claimed: Variant = other.get_claimed_slot()
 		if claimed != null and flat_distance(spot, claimed as Vector3) < clearance:
 			return false

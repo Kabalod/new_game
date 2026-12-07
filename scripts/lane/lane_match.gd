@@ -40,8 +40,40 @@ var _wave_left: float = 0.0
 var _rebake_pending: bool = false
 
 
+## This mode has big crowds: game logic runs at this many ticks per second (instead of the
+## project's 60), and physics interpolation keeps the motion on screen smooth.
+const PHYSICS_TICKS: int = 30
+
+var _old_physics_ticks: int = 60
+var _old_interpolation: bool = false
+
+
+func _enter_tree() -> void:
+	_old_physics_ticks = Engine.physics_ticks_per_second
+	_old_interpolation = get_tree().physics_interpolation
+	Engine.physics_ticks_per_second = PHYSICS_TICKS
+	get_tree().physics_interpolation = true
+	get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	Engine.physics_ticks_per_second = _old_physics_ticks
+	get_tree().physics_interpolation = _old_interpolation
+	get_tree().node_added.disconnect(_on_node_added)
+
+
+## A new object is placed right after it is added (shots, effects, buildings): without a reset
+## it would be drawn sliding in from where it was added.
+func _on_node_added(node: Node) -> void:
+	var node_3d: Node3D = node as Node3D
+	if node_3d != null:
+		node_3d.reset_physics_interpolation.call_deferred()
+
+
 func _ready() -> void:
 	assert(rules != null and not rules.factions.is_empty(), "LaneMatch needs LaneRules with factions")
+	# Moved every frame in _process: drawn where it is, not interpolated.
+	camera_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	hud.faction_chosen.connect(start)
 	hud.build_pressed.connect(controller.start_placement)
 	hud.upgrade_pressed.connect(controller.upgrade_selected)

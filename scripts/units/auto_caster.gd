@@ -10,6 +10,9 @@ extends Node
 ## Delay before the first cast, so a boss doesn't cast the moment it appears.
 @export var first_delay: float = 3.0
 
+## With no enemy close, the next look is this much later, seconds.
+const RECHECK_TIME: float = 0.2
+
 var _unit: Unit
 var _cooldown_left: float = 0.0
 
@@ -28,6 +31,8 @@ func _physics_process(delta: float) -> void:
 	if _cooldown_left > 0.0:
 		return
 	if _unit.find_nearest_hostile(trigger_range) == null:
+		# Look again a bit later, not every frame (many troops have casters).
+		_cooldown_left = RECHECK_TIME
 		return
 	ability.effect.apply(_unit, ability_level)
 	_cooldown_left = ability.get_cooldown(ability_level)

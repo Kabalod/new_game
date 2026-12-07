@@ -45,6 +45,8 @@ func _ready() -> void:
 	_ghost.name = "BuildGhost"
 	_ghost.visible = false
 	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Follows the mouse every frame: drawn where it is, not interpolated.
+	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	ghost_parent.add_child.call_deferred(_ghost)
 
 

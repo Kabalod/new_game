@@ -11,6 +11,8 @@ var _unit: Unit
 func _ready() -> void:
 	add_to_group(GROUP)
 	visible = DebugPanel.labels_visible
+	set_process(visible)
+	visibility_changed.connect(func() -> void: set_process(visible))
 	_unit = get_parent() as Unit
 	assert(_unit != null, "OrderLabel must be a direct child of a Unit")
 	_unit.died.connect(func() -> void: text = "DEAD")

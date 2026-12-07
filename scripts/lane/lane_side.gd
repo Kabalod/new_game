@@ -33,6 +33,8 @@ var buildings: Array[LaneBuilding] = []
 var zone: Rect2 = Rect2()
 ## Strips along the forest edge where towers stand (X and Z on the ground).
 var tower_lines: Array[Rect2] = []
+
+var _troop_material: StandardMaterial3D
 ## +1: troops walk toward +X; −1: toward −X.
 var forward: float = 1.0
 var enemy: LaneSide
@@ -316,9 +318,11 @@ func _paint(unit: Unit) -> void:
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body == null:
 		return
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	body.material_override = material
+	# One material for the whole side: the renderer can draw all bodies together.
+	if _troop_material == null:
+		_troop_material = StandardMaterial3D.new()
+		_troop_material.albedo_color = color
+	body.material_override = _troop_material
 
 
 func _on_trooper_killed(victim: Unit) -> void:
@@ -339,9 +343,8 @@ func _find_spawn_spot(center: Vector3, radius: float) -> Vector3:
 func _is_spot_free(spot: Vector3, radius: float) -> bool:
 	if _touches_obstacle(spot, radius):
 		return false
-	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
-		var unit: Unit = node as Unit
-		if unit == null or unit.is_dead:
+	for unit: Unit in UnitGrid.units_near(get_tree(), spot, radius + 0.05):
+		if unit.is_dead:
 			continue
 		var flat := Vector2(unit.global_position.x - spot.x, unit.global_position.z - spot.z)
 		if flat.length() < unit.data.body_radius + radius + 0.05:

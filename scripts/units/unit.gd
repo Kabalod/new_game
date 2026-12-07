@@ -392,13 +392,16 @@ func edge_distance_to(other: Unit) -> float:
 func find_nearest_hostile(max_distance: float) -> Unit:
 	var best: Unit = null
 	var best_distance: float = max_distance
-	for node: Node in get_tree().get_nodes_in_group(GROUP):
-		var other: Unit = node as Unit
-		if other == null or other == self or other.is_dead or not is_hostile_to(other) or other.is_invisible():
+	var here: Vector3 = global_position
+	for other: Unit in UnitGrid.units_near(get_tree(), here, max_distance + data.body_radius):
+		# Cheap checks first: in a big crowd most candidates are allies or too far.
+		if other.team == team or other.is_dead:
 			continue
-		if not can_target(other):
+		var there: Vector3 = other.global_position
+		var distance: float = maxf(0.0, Vector2(there.x - here.x, there.z - here.z).length()
+			- data.body_radius - other.data.body_radius)
+		if distance > best_distance or other.is_invisible() or not can_target(other):
 			continue
-		var distance: float = edge_distance_to(other)
 		if distance <= best_distance:
 			best = other
 			best_distance = distance
