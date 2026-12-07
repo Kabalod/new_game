@@ -25,6 +25,10 @@ extends Node3D
 ## Tower lines: strips along both sides of the road at its start, where the forest steps back
 ## (see LaneForest.blocks), so every tower spot is right at the roadside.
 @export var player_tower_lines: Array[Rect2] = [Rect2(-44.0, 7.0, 14.0, 3.0), Rect2(-44.0, -10.0, 14.0, 3.0)]
+## Each side's base: from the map end to where the forest starts. The enemy's nuclear strike
+## can't be aimed here and spares the units inside.
+@export var player_base: Rect2 = Rect2(-90.0, -30.0, 46.0, 60.0)
+@export var enemy_base: Rect2 = Rect2(44.0, -30.0, 46.0, 60.0)
 @export var enemy_tower_lines: Array[Rect2] = [Rect2(30.0, 7.0, 14.0, 3.0), Rect2(30.0, -10.0, 14.0, 3.0)]
 @export_group("Parts")
 @export var controller: LaneController
@@ -80,6 +84,8 @@ func _ready() -> void:
 	hud.restart_pressed.connect(_on_restart_pressed)
 	hud.menu_pressed.connect(_on_menu_pressed)
 	hud.gold_cheat_pressed.connect(_on_gold_cheat_pressed)
+	hud.sell_pressed.connect(controller.sell_selected)
+	hud.nuke_pressed.connect(controller.start_nuke_targeting)
 	controller.selection_changed.connect(hud.show_selection)
 	controller.message.connect(hud.show_message)
 	navigation_region.bake_finished.connect(_on_bake_finished)
@@ -98,6 +104,8 @@ func start(index: int) -> void:
 		1.0, player_castle_point.global_position, player_rally, player_tower_lines)
 	enemy = _make_side("EnemySide", Unit.Team.ENEMY, enemy_faction, rules.enemy_color, enemy_zone,
 		-1.0, enemy_castle_point.global_position, enemy_rally, enemy_tower_lines)
+	player.base_area = player_base
+	enemy.base_area = enemy_base
 	player.enemy = enemy
 	enemy.enemy = player
 	var ai := LaneAI.new()

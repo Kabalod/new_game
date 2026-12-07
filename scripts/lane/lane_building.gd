@@ -57,6 +57,8 @@ func _ready() -> void:
 	super._ready()
 	if building.is_tower:
 		died.connect(_fall_asleep)
+	else:
+		died.connect(_stop_blocking_paths)
 
 
 func _process(delta: float) -> void:
@@ -67,6 +69,22 @@ func _process(delta: float) -> void:
 	health_changed.emit(health, maximum)
 	if health >= maximum:
 		_wake_up()
+
+
+## Sold: disappears like a destroyed building, but nobody gets a reward and a tower doesn't sleep.
+func remove_sold() -> void:
+	if died.is_connected(_fall_asleep):
+		died.disconnect(_fall_asleep)
+		died.connect(_stop_blocking_paths)
+	free_on_death = true
+	_die()
+
+
+## A building on its way out: the next navigation bake must not cut it out of the ground.
+func _stop_blocking_paths() -> void:
+	var obstacle: NavigationObstacle3D = get_node_or_null("NavigationObstacle3D") as NavigationObstacle3D
+	if obstacle != null:
+		obstacle.affect_navigation_mesh = false
 
 
 ## A tower that is asleep and repairing itself (it stays in its side's list and spot).

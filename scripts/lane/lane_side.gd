@@ -34,6 +34,11 @@ var zone: Rect2 = Rect2()
 ## Strips along the forest edge where towers stand (X and Z on the ground).
 var tower_lines: Array[Rect2] = []
 
+## This side's base (X and Z on the ground): the enemy's nuclear strike can't be aimed here.
+var base_area: Rect2 = Rect2()
+## Seconds until the castle's nuclear strike is ready.
+var nuke_cooldown_left: float = 0.0
+
 var _troop_material: StandardMaterial3D
 ## +1: troops walk toward +X; −1: toward −X.
 var forward: float = 1.0
@@ -74,6 +79,12 @@ func place_castle(point: Vector3) -> void:
 ## Starts the wave income.
 func start() -> void:
 	_running = true
+	nuke_cooldown_left = rules.nuke_first_delay
+
+
+func _physics_process(delta: float) -> void:
+	if _running:
+		nuke_cooldown_left = maxf(0.0, nuke_cooldown_left - delta)
 
 
 func stop() -> void:
@@ -235,6 +246,57 @@ func upgrade(target: LaneBuilding) -> String:
 	add_gold(-next.cost)
 	target.apply_upgrade()
 	buildings_changed.emit()
+	return ""
+
+
+## Gold back for selling `target`: a share of its cost and of the upgrades done.
+func get_sell_price(target: LaneBuilding) -> int:
+	var spent: int = target.building.cost
+	for i: int in target.level:
+		spent += target.building.upgrades[i].cost
+	return floori(spent * rules.sell_refund)
+
+
+## Sells a building of this side. Returns an error text, "" if sold.
+func sell(target: LaneBuilding) -> String:
+	if target == null or not is_instance_valid(target) or target.is_dead or not buildings.has(target):
+		return "Выберите своё здание"
+	if target.is_castle:
+		return "Замок нельзя продать"
+	add_gold(get_sell_price(target))
+	buildings.erase(target)
+	target.remove_sold()
+	buildings_changed.emit()
+	return ""
+
+
+# --- Nuclear strike ---------------------------------------------------------
+
+## Why the nuclear strike can't hit `point` now, or "" if it can.
+func check_nuke(point: Vector3) -> String:
+	if castle == null or castle.is_dead or not _running:
+		return "Замок разрушен"
+	if nuke_cooldown_left > 0.0:
+		return "Ядерный удар будет готов через %d с" % ceili(nuke_cooldown_left)
+	if enemy != null and enemy.base_area.has_point(Vector2(point.x, point.z)):
+		return "Нельзя бить по базе противника"
+	return ""
+
+
+## Strikes `point`: after a short warning every unit in the circle dies (buildings stay).
+func nuke(point: Vector3) -> String:
+	var problem: String = check_nuke(point)
+	if not problem.is_empty():
+		return problem
+	nuke_cooldown_left = rules.nuke_cooldown
+	var strike := NukeStrike.new()
+	strike.name = "NukeStrike"
+	strike.caster = castle
+	strike.radius = rules.nuke_radius
+	strike.delay = rules.nuke_delay
+	strike.protected_area = enemy.base_area if enemy != null else Rect2()
+	strike.position = Vector3(point.x, 0.0, point.z)
+	_units_root.add_child(strike, true)
 	return ""
 
 

@@ -11,6 +11,9 @@ extends Node
 @export_range(0.0, 1.0, 0.05) var upgrade_chance: float = 0.4
 ## Chance to skip a turn and save gold for something expensive.
 @export_range(0.0, 1.0, 0.05) var save_chance: float = 0.25
+## Uses the nuclear strike only if it kills at least this many more enemy troops than its own
+## (own losses count double).
+@export_range(1, 100) var nuke_min_kills: int = 8
 
 var _side: LaneSide
 var _think_left: float = 0.0
@@ -29,6 +32,7 @@ func _process(delta: float) -> void:
 	_think_left = think_interval
 	if _side.castle == null or _side.castle.is_dead:
 		return
+	_try_nuke()
 	if randf() < save_chance:
 		return
 	var upgradable: Array[LaneBuilding] = _affordable_upgrades()
@@ -72,3 +76,37 @@ func _build(building: BuildingData) -> void:
 	free_spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x * forward > b.x * forward)
 	var pick: int = randi() % mini(free_spots.size(), 6)
 	_side.build(building, free_spots[pick])
+
+
+## Strikes where the most enemy troops (minus its own) would die, if that is worth it.
+func _try_nuke() -> void:
+	if _side.nuke_cooldown_left > 0.0 or _side.enemy == null:
+		return
+	var radius: float = _side.rules.nuke_radius
+	var theirs: Array[Vector3] = []
+	var ours: Array[Vector3] = []
+	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
+		var unit: Unit = node as Unit
+		if unit == null or unit.is_dead or unit is LaneBuilding:
+			continue
+		var at: Vector3 = unit.global_position
+		if _side.enemy.base_area.has_point(Vector2(at.x, at.z)):
+			continue  # spared by the strike anyway
+		(ours if unit.team == _side.team else theirs).append(at)
+	var best_score: int = 0
+	var best_point: Vector3 = Vector3.ZERO
+	for center: Vector3 in theirs:
+		var score: int = _count_near(theirs, center, radius) - 2 * _count_near(ours, center, radius)
+		if score > best_score:
+			best_score = score
+			best_point = center
+	if best_score >= nuke_min_kills:
+		_side.nuke(best_point)
+
+
+static func _count_near(points: Array[Vector3], center: Vector3, radius: float) -> int:
+	var count: int = 0
+	for point: Vector3 in points:
+		if Vector2(point.x - center.x, point.z - center.z).length() <= radius:
+			count += 1
+	return count

@@ -31,6 +31,8 @@ var side: LaneSide
 var selected: Unit = null
 
 var _placing: BuildingData = null
+## Aiming the castle's nuclear strike (the ghost is then a flat circle of the blast).
+var _aiming_nuke: bool = false
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
 ## Attack range of the tower being placed (child of the ghost).
@@ -51,7 +53,43 @@ func _ready() -> void:
 
 
 func is_placing() -> bool:
-	return _placing != null
+	return _placing != null or _aiming_nuke
+
+
+## Starts aiming the castle's nuclear strike: LMB strikes, RMB/Esc cancels.
+func start_nuke_targeting() -> void:
+	if side == null:
+		return
+	if side.castle == null or side.castle.is_dead:
+		message.emit("Замок разрушен")
+		return
+	if side.nuke_cooldown_left > 0.0:
+		message.emit("Ядерный удар будет готов через %d с" % ceili(side.nuke_cooldown_left))
+		return
+	cancel_placement()
+	if _ghost_ring != null:
+		_ghost_ring.queue_free()
+		_ghost_ring = null
+	_aiming_nuke = true
+	var disc := CylinderMesh.new()
+	disc.top_radius = side.rules.nuke_radius
+	disc.bottom_radius = side.rules.nuke_radius
+	disc.height = 0.1
+	disc.material = _ghost_material
+	_ghost.mesh = disc
+	_update_ghost()
+
+
+## Sells the selected building of the player.
+func sell_selected() -> void:
+	var building: LaneBuilding = selected as LaneBuilding
+	if side == null or building == null or not side.buildings.has(building):
+		message.emit("Выберите своё здание")
+		return
+	var price: int = side.get_sell_price(building)
+	select(null)
+	var problem: String = side.sell(building)
+	message.emit(problem if not problem.is_empty() else "Продано за %d золота" % price)
 
 
 ## Starts placing entry number `index` (0-based) of the faction's build list.
@@ -62,6 +100,7 @@ func start_placement(index: int) -> void:
 	if index < 0 or index >= list.size():
 		return
 	var building: BuildingData = list[index]
+	_aiming_nuke = false
 	if side.gold < building.cost:
 		message.emit("Не хватает золота: нужно %d" % building.cost)
 		return
@@ -84,6 +123,7 @@ func start_placement(index: int) -> void:
 
 func cancel_placement() -> void:
 	_placing = null
+	_aiming_nuke = false
 	_ghost.visible = false
 
 
@@ -124,7 +164,7 @@ func _on_selected_died() -> void:
 
 func _input(event: InputEvent) -> void:
 	# Before the GUI and before Esc-to-menu: Esc and RMB only cancel placing.
-	if _placing == null:
+	if not is_placing():
 		return
 	var right_click: bool = event is InputEventMouseButton and event.pressed \
 		and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT
@@ -145,19 +185,40 @@ func _unhandled_input(event: InputEvent) -> void:
 		upgrade_selected()
 		get_viewport().set_input_as_handled()
 		return
+	if event.is_action_pressed("sell_building"):
+		sell_selected()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("nuke"):
+		start_nuke_targeting()
+		get_viewport().set_input_as_handled()
+		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	get_viewport().set_input_as_handled()
-	if _placing != null:
+	if _aiming_nuke:
+		_try_nuke(click.position)
+	elif _placing != null:
 		_try_place(click.position, click.shift_pressed)
 	else:
 		select(_unit_at(click.position))
 
 
 func _process(_delta: float) -> void:
-	if _placing != null:
+	if is_placing():
 		_update_ghost()
+
+
+func _try_nuke(screen_position: Vector2) -> void:
+	var point: Variant = _ground_point(screen_position)
+	if point == null:
+		return
+	var problem: String = side.nuke(point)
+	if not problem.is_empty():
+		message.emit(problem)
+		return
+	cancel_placement()
 
 
 func _try_place(screen_position: Vector2, keep_placing: bool) -> void:
@@ -177,6 +238,11 @@ func _update_ghost() -> void:
 	var point: Variant = _ground_point(get_viewport().get_mouse_position())
 	if point == null:
 		_ghost.visible = false
+		return
+	if _aiming_nuke:
+		_ghost.visible = true
+		_ghost.global_position = (point as Vector3) + Vector3(0.0, 0.06, 0.0)
+		_ghost_material.albedo_color = GHOST_OK_COLOR if side.check_nuke(point).is_empty() else GHOST_BAD_COLOR
 		return
 	var spot: Vector3 = side.snap(_placing, point)
 	_ghost.visible = true

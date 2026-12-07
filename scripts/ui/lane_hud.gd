@@ -13,6 +13,8 @@ signal restart_pressed
 signal menu_pressed
 ## Test button: gold for both players.
 signal gold_cheat_pressed
+signal sell_pressed
+signal nuke_pressed
 
 ## How often the texts are refreshed, seconds.
 const REFRESH_TIME: float = 0.2
@@ -39,6 +41,8 @@ var _build_row: HBoxContainer
 var _build_buttons: Array[Button] = []
 var _info_label: Label
 var _upgrade_button: Button
+var _sell_button: Button
+var _nuke_button: Button
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -148,20 +152,31 @@ func _refresh() -> void:
 	for i: int in _build_buttons.size():
 		var building: BuildingData = list[i]
 		_build_buttons[i].modulate = Color.WHITE if _side.gold >= building.cost else Color(1, 1, 1, 0.5)
+	_refresh_nuke()
 	_refresh_info()
+
+
+func _refresh_nuke() -> void:
+	var ready: bool = _side.nuke_cooldown_left <= 0.0 and _side.castle != null and not _side.castle.is_dead
+	_nuke_button.text = "Ядерный удар (N)" if ready else "Ядерный удар: %d с" % ceili(_side.nuke_cooldown_left)
+	_nuke_button.disabled = not ready
 
 
 func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЛКМ по зданию: выбрать, U: улучшить.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЛКМ по зданию: выбрать, U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% _build_buttons.size()
 		_upgrade_button.visible = false
+		_sell_button.visible = false
 		return
 	var building: LaneBuilding = _selected as LaneBuilding
 	if building != null:
 		_info_label.text = _building_info(building)
 		var own: bool = _side.buildings.has(building)
+		_sell_button.visible = own
+		if own:
+			_sell_button.text = "Продать (X): +%d золота" % _side.get_sell_price(building)
 		var next: BuildingUpgrade = building.get_next_upgrade()
 		_upgrade_button.visible = own and next != null
 		if next != null:
@@ -172,6 +187,7 @@ func _refresh_info() -> void:
 	else:
 		_info_label.text = _trooper_info(_selected)
 		_upgrade_button.visible = false
+		_sell_button.visible = false
 
 
 func _building_info(building: LaneBuilding) -> String:
@@ -180,6 +196,8 @@ func _building_info(building: LaneBuilding) -> String:
 	var lines: PackedStringArray = []
 	if building.is_castle:
 		lines.append("%s (%s). Падёт замок — партия проиграна." % [data.display_name, owner_text])
+		lines.append("Ядерный удар (N): круг радиусом %.0f м, через %.1f с все юниты в нём гибнут (свои тоже), здания целы. Бить можно куда угодно, кроме базы противника. Перезарядка %d с." % [
+			_side.rules.nuke_radius, _side.rules.nuke_delay, roundi(_side.rules.nuke_cooldown)])
 	else:
 		lines.append("%s (%s) · улучшений %d/%d" % [data.display_name, owner_text, building.level, data.get_max_level()])
 	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
@@ -323,6 +341,10 @@ func _build_bottom() -> void:
 	_build_row = HBoxContainer.new()
 	_build_row.add_theme_constant_override("separation", 4)
 	build_column.add_child(_build_row)
+	_nuke_button = _make_button("Ядерный удар (N)")
+	_nuke_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3))
+	_nuke_button.pressed.connect(func() -> void: nuke_pressed.emit())
+	build_column.add_child(_nuke_button)
 	var info_panel := PanelContainer.new()
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_panel.custom_minimum_size.x = INFO_MIN_WIDTH
@@ -334,10 +356,15 @@ func _build_bottom() -> void:
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	info_column.add_child(_info_label)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 6)
+	info_column.add_child(actions)
 	_upgrade_button = _make_button("Улучшить")
-	_upgrade_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_upgrade_button.pressed.connect(func() -> void: upgrade_pressed.emit())
-	info_column.add_child(_upgrade_button)
+	actions.add_child(_upgrade_button)
+	_sell_button = _make_button("Продать")
+	_sell_button.pressed.connect(func() -> void: sell_pressed.emit())
+	actions.add_child(_sell_button)
 
 
 func _build_choice_overlay() -> void:
