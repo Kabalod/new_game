@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/effects/splash_projectile.gd" id="1_shell"]
+[ext_resource type="PackedScene" path="res://scenes/effects/stomp_wave.tscn" id="2_ring"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shell"]
+albedo_color = Color(0.3, 0.28, 0.25, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_shell"]
+material = SubResource("StandardMaterial3D_shell")
+radius = 0.22
+height = 0.44
+radial_segments = 10
+rings = 6
+
+[node name="SiegeShell" type="Node3D" unique_id=1950000001]
+script = ExtResource("1_shell")
+impact_scene = ExtResource("2_ring")
+
+[node name="Mesh" type="MeshInstance3D" parent="." unique_id=1950000002]
+mesh = SubResource("SphereMesh_shell")

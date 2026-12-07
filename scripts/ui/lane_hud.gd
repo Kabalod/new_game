@@ -219,6 +219,8 @@ func _attack_kind(data: UnitData) -> String:
 		attack = "дальний бой: по земле и по воздуху"
 	else:
 		attack = "дальний бой: только по земле"
+	if data.splash_radius > 0.0:
+		attack += ", урон по площади (радиус %.1f м, к краю слабее)" % data.splash_radius
 	if data.is_flying:
 		return "Летает · " + attack
 	return attack.left(1).to_upper() + attack.substr(1)

@@ -46,6 +46,9 @@ extends Resource
 @export var attack_is_magic: bool = false
 ## Ranged units: can hit flying units. Melee units never hit flying units.
 @export var hits_air: bool = true
+## Area damage around the spot the shell lands on, meters (0 = only the target).
+## Full damage at the spot, down to none at the edge. Needs a SplashProjectile scene.
+@export_range(0.0, 10.0, 0.1) var splash_radius: float = 0.0
 
 @export_group("Flying")
 ## Flies over the forest and over ground units; only ranged units with `hits_air` can hit it.

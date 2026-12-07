@@ -20,6 +20,8 @@
 [ext_resource type="PackedScene" path="res://scenes/units/enemy_runner.tscn" id="18_cx2mm"]
 [ext_resource type="Script" path="res://scripts/lane/faction_data.gd" id="19_yqvmk"]
 [ext_resource type="Resource" path="res://data/lane/units/wyvern_rider.tres" id="20_wyvr"]
+[ext_resource type="Resource" path="res://data/lane/units/stone_thrower.tres" id="21_ston"]
+[ext_resource type="PackedScene" path="res://scenes/units/siege_engine.tscn" id="22_sieg"]
 
 [sub_resource type="Resource" id="Resource_qqeq8"]
 script = ExtResource("2_juxfb")
@@ -282,10 +284,69 @@ unit_scene = ExtResource("11_4b3m2")
 unit_data = ExtResource("20_wyvr")
 upgrades = Array[ExtResource("5_17qnt")]([SubResource("Resource_lair_up1"), SubResource("Resource_lair_up2"), SubResource("Resource_lair_up3")])
 
+[sub_resource type="Resource" id="Resource_camp_stats"]
+script = ExtResource("2_juxfb")
+display_name = "Лагерь камнемётов"
+max_health = 700.0
+body_radius = 1.4
+armor = 2.0
+gold_reward = 25
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_camp_skill1"]
+script = ExtResource("6_cv74b")
+bonus_damage = 14.0
+display_name = "Валуны"
+
+[sub_resource type="Resource" id="Resource_camp_up1"]
+script = ExtResource("5_17qnt")
+cost = 160
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_camp_skill1")
+
+[sub_resource type="Resource" id="Resource_camp_skill2"]
+script = ExtResource("6_cv74b")
+bonus_health = 140.0
+display_name = "Кожаная обшивка"
+
+[sub_resource type="Resource" id="Resource_camp_up2"]
+script = ExtResource("5_17qnt")
+cost = 230
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_camp_skill2")
+
+[sub_resource type="Resource" id="Resource_camp_skill3"]
+script = ExtResource("6_cv74b")
+bonus_damage = 16.0
+speed_bonus = 0.25
+display_name = "Орочья тяга"
+
+[sub_resource type="Resource" id="Resource_camp_up3"]
+script = ExtResource("5_17qnt")
+cost = 330
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_camp_skill3")
+
+[sub_resource type="Resource" id="Resource_camp"]
+script = ExtResource("1_n6qhq")
+display_name = "Лагерь камнемётов"
+description = "Камнемёты: медленные, бьют далеко и по площади, только по земле. В точке попадания урон полный, к краю слабее."
+cost = 250
+gold_per_wave = 12
+stats = SubResource("Resource_camp_stats")
+unit_scene = ExtResource("22_sieg")
+unit_data = ExtResource("21_ston")
+upgrades = Array[ExtResource("5_17qnt")]([SubResource("Resource_camp_up1"), SubResource("Resource_camp_up2"), SubResource("Resource_camp_up3")])
+
 [resource]
 script = ExtResource("19_yqvmk")
 display_name = "Орда"
 description = "Быстрые налётчики, могучие огры и шаманы. Мощный, но дорогой натиск."
 color = Color(0.5, 0.75, 0.3, 1)
 castle = SubResource("Resource_6128l")
-buildings = Array[ExtResource("1_n6qhq")]([SubResource("Resource_bvy3t"), SubResource("Resource_6ard7"), SubResource("Resource_oxxpi"), SubResource("Resource_lair")])
+buildings = Array[ExtResource("1_n6qhq")]([SubResource("Resource_bvy3t"), SubResource("Resource_6ard7"), SubResource("Resource_oxxpi"), SubResource("Resource_lair"), SubResource("Resource_camp")])

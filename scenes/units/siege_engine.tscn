@@ -1,0 +1,110 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/units/unit.gd" id="1_unit"]
+[ext_resource type="Resource" path="res://data/lane/units/catapult.tres" id="2_data"]
+[ext_resource type="Script" path="res://scripts/units/weapon_swing.gd" id="3_swing"]
+[ext_resource type="PackedScene" path="res://scenes/ui/health_bar.tscn" id="4_hpbar"]
+[ext_resource type="Script" path="res://scripts/units/order_label.gd" id="5_order"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_siege"]
+height = 1.2
+radius = 0.7
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cart"]
+albedo_color = Color(0.55, 0.4, 0.25, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cart"]
+material = SubResource("StandardMaterial3D_cart")
+size = Vector3(1.0, 0.45, 1.4)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wheel"]
+albedo_color = Color(0.25, 0.18, 0.12, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wheel"]
+material = SubResource("StandardMaterial3D_wheel")
+top_radius = 0.3
+bottom_radius = 0.3
+height = 0.12
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_arm"]
+albedo_color = Color(0.45, 0.32, 0.2, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_arm"]
+material = SubResource("StandardMaterial3D_arm")
+size = Vector3(0.12, 1.3, 0.12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone"]
+albedo_color = Color(0.3, 0.28, 0.25, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_stone"]
+material = SubResource("StandardMaterial3D_stone")
+radius = 0.2
+height = 0.4
+radial_segments = 10
+rings = 6
+
+[node name="SiegeEngine" type="CharacterBody3D" unique_id=1950000010]
+collision_layer = 4
+collision_mask = 6
+motion_mode = 1
+script = ExtResource("1_unit")
+data = ExtResource("2_data")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1950000011]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("CylinderShape3D_siege")
+
+[node name="Visual" type="Node3D" parent="." unique_id=1950000012]
+
+[node name="Body" type="MeshInstance3D" parent="Visual" unique_id=1950000013]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_cart")
+
+[node name="WheelFrontLeft" type="MeshInstance3D" parent="Visual" unique_id=1950000014]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.56, 0.3, -0.45)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelFrontRight" type="MeshInstance3D" parent="Visual" unique_id=1950000015]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.56, 0.3, -0.45)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelBackLeft" type="MeshInstance3D" parent="Visual" unique_id=1950000016]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.56, 0.3, 0.45)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelBackRight" type="MeshInstance3D" parent="Visual" unique_id=1950000017]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.56, 0.3, 0.45)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="Weapon" type="Node3D" parent="Visual" unique_id=1950000018 node_paths=PackedStringArray("windup_only")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0.2)
+script = ExtResource("3_swing")
+rest_rotation = Vector3(55, 0, 0)
+windup_rotation = Vector3(80, 0, 0)
+strike_rotation = Vector3(-30, 0, 0)
+windup_only = NodePath("Stone")
+
+[node name="Arm" type="MeshInstance3D" parent="Visual/Weapon" unique_id=1950000019]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+mesh = SubResource("BoxMesh_arm")
+
+[node name="Stone" type="MeshInstance3D" parent="Visual/Weapon" unique_id=1950000020]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.3, 0)
+mesh = SubResource("SphereMesh_stone")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="." unique_id=1950000021]
+path_desired_distance = 0.5
+target_desired_distance = 0.45
+height = 1.2
+
+[node name="HealthBar" parent="." unique_id=1950000022 instance=ExtResource("4_hpbar")]
+
+[node name="OrderLabel" type="Label3D" parent="." unique_id=1950000023]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+billboard = 1
+no_depth_test = true
+font_size = 40
+outline_size = 8
+script = ExtResource("5_order")

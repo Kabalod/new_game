@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/siege_shell.tscn" id="1_shell"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_udata"]
+
+[resource]
+script = ExtResource("2_udata")
+display_name = "Катапульта"
+max_health = 300.0
+body_radius = 0.7
+armor = 2.0
+gold_reward = 4
+move_speed = 2.2
+turn_speed = 200.0
+attack_damage = 45.0
+attack_range = 9.0
+attack_cooldown = 3.5
+attack_point = 0.6
+attack_backswing = 0.5
+projectile_scene = ExtResource("1_shell")
+projectile_speed = 12.0
+hits_air = false
+splash_radius = 3.0
+acquire_range = 10.0

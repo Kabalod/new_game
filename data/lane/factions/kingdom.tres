@@ -20,6 +20,8 @@
 [ext_resource type="PackedScene" path="res://scenes/units/enemy_dummy.tscn" id="18_xmney"]
 [ext_resource type="Script" path="res://scripts/lane/faction_data.gd" id="19_axsmy"]
 [ext_resource type="Resource" path="res://data/lane/units/griffin_rider.tres" id="20_grif"]
+[ext_resource type="Resource" path="res://data/lane/units/catapult.tres" id="21_cata"]
+[ext_resource type="PackedScene" path="res://scenes/units/siege_engine.tscn" id="22_sieg"]
 
 [sub_resource type="Resource" id="Resource_nf5jb"]
 script = ExtResource("2_4654e")
@@ -281,10 +283,69 @@ unit_scene = ExtResource("11_kb17i")
 unit_data = ExtResource("20_grif")
 upgrades = Array[ExtResource("5_dmu5q")]([SubResource("Resource_nest_up1"), SubResource("Resource_nest_up2"), SubResource("Resource_nest_up3")])
 
+[sub_resource type="Resource" id="Resource_works_stats"]
+script = ExtResource("2_4654e")
+display_name = "Мастерская"
+max_health = 650.0
+body_radius = 1.4
+armor = 2.0
+gold_reward = 25
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_works_skill1"]
+script = ExtResource("6_ifx5j")
+bonus_damage = 12.0
+display_name = "Тяжёлые ядра"
+
+[sub_resource type="Resource" id="Resource_works_up1"]
+script = ExtResource("5_dmu5q")
+cost = 160
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_works_skill1")
+
+[sub_resource type="Resource" id="Resource_works_skill2"]
+script = ExtResource("6_ifx5j")
+bonus_health = 120.0
+display_name = "Окованный корпус"
+
+[sub_resource type="Resource" id="Resource_works_up2"]
+script = ExtResource("5_dmu5q")
+cost = 230
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_works_skill2")
+
+[sub_resource type="Resource" id="Resource_works_skill3"]
+script = ExtResource("6_ifx5j")
+bonus_damage = 15.0
+speed_bonus = 0.25
+display_name = "Опытный расчёт"
+
+[sub_resource type="Resource" id="Resource_works_up3"]
+script = ExtResource("5_dmu5q")
+cost = 320
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_works_skill3")
+
+[sub_resource type="Resource" id="Resource_works"]
+script = ExtResource("1_opnv3")
+display_name = "Мастерская"
+description = "Катапульты: медленные, бьют далеко и по площади, только по земле. В точке попадания урон полный, к краю слабее."
+cost = 240
+gold_per_wave = 12
+stats = SubResource("Resource_works_stats")
+unit_scene = ExtResource("22_sieg")
+unit_data = ExtResource("21_cata")
+upgrades = Array[ExtResource("5_dmu5q")]([SubResource("Resource_works_up1"), SubResource("Resource_works_up2"), SubResource("Resource_works_up3")])
+
 [resource]
 script = ExtResource("19_axsmy")
 display_name = "Королевство"
 description = "Мечники, лучники и маги. Ровная армия с лечением и сильными ударами."
 color = Color(0.95, 0.78, 0.3, 1)
 castle = SubResource("Resource_mqj4a")
-buildings = Array[ExtResource("1_opnv3")]([SubResource("Resource_pkscv"), SubResource("Resource_sq1qq"), SubResource("Resource_0phsw"), SubResource("Resource_nest")])
+buildings = Array[ExtResource("1_opnv3")]([SubResource("Resource_pkscv"), SubResource("Resource_sq1qq"), SubResource("Resource_0phsw"), SubResource("Resource_nest"), SubResource("Resource_works")])
