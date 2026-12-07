@@ -301,6 +301,16 @@ func add_buff(buff: UnitBuff) -> void:
 	_on_buffs_changed(old_max)
 
 
+## Keeps a buff of this id going for at least `time` more seconds (no change of stats, so no
+## refresh); returns false if the unit has no such buff.
+func extend_buff(id: StringName, time: float) -> bool:
+	var buff: UnitBuff = _buffs.get(id) as UnitBuff
+	if buff == null:
+		return false
+	buff.time_left = maxf(buff.time_left, time)
+	return true
+
+
 func remove_buff(id: StringName) -> void:
 	if not _buffs.has(id):
 		return
@@ -627,6 +637,9 @@ func _hit(target: Unit) -> void:
 		projectile.launch(self, target, get_attack_damage(), data.projectile_speed, data.attack_is_magic)
 	else:
 		target.take_damage(get_attack_damage(), self)
+	var life_steal: float = _buff_total(&"life_steal")
+	if life_steal > 0.0:
+		heal(get_attack_damage() * life_steal)
 
 
 ## Stops a swing in progress. In the windup no damage is dealt and no cooldown is spent.

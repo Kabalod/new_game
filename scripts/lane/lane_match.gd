@@ -92,6 +92,9 @@ func _ready() -> void:
 	controller.selection_changed.connect(hud.show_selection)
 	controller.message.connect(hud.show_message)
 	controller.group_changed.connect(hud.show_group)
+	controller.held_item_changed.connect(hud.show_held_item)
+	hud.item_slot_pressed.connect(controller.hold_item)
+	hud.buy_item_pressed.connect(func(item: ItemData) -> void: _report(player.buy_item(item)))
 	hud.research_pressed.connect(func(troop_class: StringName, stat: StringName) -> void:
 		_report(player.do_research(troop_class, stat)))
 	hud.bank_pressed.connect(_on_bank_pressed)

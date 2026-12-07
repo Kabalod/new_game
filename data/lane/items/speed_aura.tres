@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Аура скорости"
+short_name = "Скорость"
+description = "Союзные воины в 18 м от строителя бегают на 15% быстрее."
+kind = 1
+price = 250
+color = Color(0.35, 0.85, 1, 1)
+radius = 18.0
+value = 0.15

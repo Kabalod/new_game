@@ -9,6 +9,8 @@ var time_left: float = 0.0
 var move_speed_bonus: float = 0.0
 var bonus_max_health: float = 0.0
 var bonus_damage: float = 0.0
+## Share of the unit's normal attack damage it heals (0.15 = 15%).
+var life_steal: float = 0.0
 ## Size of the unit's visual (1 = normal).
 var scale: float = 1.0
 ## Enemies can't see or target the unit.

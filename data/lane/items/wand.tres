@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/item_data.gd" id="1_item"]
+[ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="2_bolt"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Волшебная палочка"
+short_name = "Палочка"
+description = "Строитель стреляет как башня: 30 магического урона (сквозь броню) раз в 0,8 с на 10 м, по земле и по воздуху."
+kind = 0
+price = 500
+color = Color(0.55, 0.45, 1, 1)
+damage = 30.0
+attack_range = 10.0
+cooldown = 0.8
+projectile_scene = ExtResource("2_bolt")
+projectile_speed = 16.0
+magic = true

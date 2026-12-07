@@ -24,6 +24,13 @@ extends Resource
 ## Upgrades need no builder but take time too.
 @export var builder_scene: PackedScene
 @export var builder_data: UnitData
+
+@export_group("Items")
+## Sold at the castle; the builder carries them.
+@export var items: Array[ItemData] = []
+@export_range(1, 12) var item_slots: int = 6
+## Share of the price paid back when an item is sold at the castle.
+@export_range(0.0, 1.0, 0.05) var item_sell_share: float = 0.5
 ## Building time: base seconds plus seconds per 100 resources of its price (gold + wood + stone).
 @export_range(0.0, 120.0, 0.5) var build_time_base: float = 4.0
 @export_range(0.0, 120.0, 0.5) var build_seconds_per_100: float = 6.0

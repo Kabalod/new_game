@@ -6,6 +6,9 @@ extends Node
 ##     RMB or Esc cancels.
 ##   LMB on a building or a trooper selects it (the HUD shows its info), on the ground deselects.
 ##   U upgrades the selected building.
+##   A click on an inventory slot takes the builder's item: LMB on the own castle sells it,
+##     LMB on the ground sends the builder to drop it there in a chest; RMB or Esc puts it back.
+##   LMB on a chest sends the builder to pick it up.
 
 ## Emitted when the selected building or trooper changes (null = nothing selected).
 signal selection_changed(selected: Unit)
@@ -13,6 +16,8 @@ signal selection_changed(selected: Unit)
 signal group_changed(group: Array[LaneBuilding])
 ## A short text for the player ("Не хватает золота").
 signal message(text: String)
+## The inventory slot being moved changed (−1 = none).
+signal held_item_changed(slot: int)
 
 const RAY_LENGTH: float = 500.0
 ## Units and buildings are on physics layer 3 (value 4), flying units on layer 4 (value 8).
@@ -37,6 +42,8 @@ var group: Array[LaneBuilding] = []
 var _placing: BuildingData = null
 ## Aiming the castle's nuclear strike (the ghost is then a flat circle of the blast).
 var _aiming_nuke: bool = false
+## Inventory slot of the item being moved (−1 = none).
+var held_slot: int = -1
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
 ## Attack range of the tower being placed (child of the ghost).
@@ -57,7 +64,24 @@ func _ready() -> void:
 
 
 func is_placing() -> bool:
-	return _placing != null or _aiming_nuke
+	return _placing != null or _aiming_nuke or held_slot >= 0
+
+
+## Takes the builder's item from `slot` (a second click on the same slot puts it back).
+func hold_item(slot: int) -> void:
+	if side == null:
+		return
+	if held_slot == slot:
+		cancel_placement()
+		return
+	if slot < 0 or slot >= side.items.size() or side.items[slot] == null:
+		message.emit("Слот пуст")
+		return
+	cancel_placement()
+	held_slot = slot
+	held_item_changed.emit(held_slot)
+	message.emit("%s: щёлкните по замку — продать за %dз, по земле — выбросить в сундук" % [
+		side.items[slot].display_name, side.get_item_sell_price(side.items[slot])])
 
 
 ## Starts aiming the castle's nuclear strike: LMB strikes, RMB/Esc cancels.
@@ -150,6 +174,9 @@ func cancel_placement() -> void:
 	_placing = null
 	_aiming_nuke = false
 	_ghost.visible = false
+	if held_slot >= 0:
+		held_slot = -1
+		held_item_changed.emit(held_slot)
 
 
 func upgrade_selected() -> void:
@@ -235,14 +262,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
 	get_viewport().set_input_as_handled()
-	if _aiming_nuke:
+	if held_slot >= 0:
+		_try_put_item(click.position)
+	elif _aiming_nuke:
 		_try_nuke(click.position)
 	elif _placing != null:
 		_try_place(click.position, click.shift_pressed)
 	elif click.double_click:
 		select_all_like(_unit_at(click.position))
 	else:
-		select(_unit_at(click.position))
+		var unit: Unit = _unit_at(click.position)
+		var point: Variant = _ground_point(click.position)
+		var chest: ItemChest = null if unit != null or point == null else ItemChest.find_near(get_tree(), point)
+		if chest != null:
+			var problem: String = side.pick_up(chest)
+			message.emit("Строитель идёт за предметом: %s" % chest.item.display_name if problem.is_empty() else problem)
+		else:
+			select(unit)
 
 
 ## Double-click on an own building: selects every building of the same kind.
@@ -276,6 +312,30 @@ func _process(_delta: float) -> void:
 		_update_ghost()
 
 
+## Held item: on the own castle → sold; on the ground → the builder drops it there.
+func _try_put_item(screen_position: Vector2) -> void:
+	var slot: int = held_slot
+	var unit: Unit = _unit_at(screen_position)
+	if unit != null and unit == side.castle:
+		var price: int = side.get_item_sell_price(side.items[slot])
+		var item_name: String = side.items[slot].display_name
+		var problem: String = side.sell_item(slot)
+		message.emit("Продано: %s, +%dз" % [item_name, price] if problem.is_empty() else problem)
+		cancel_placement()
+		return
+	if unit is LaneBuilding:
+		message.emit("Продать предмет можно только в своём замке")
+		return
+	var point: Variant = _ground_point(screen_position)
+	if point == null:
+		return
+	var result: String = side.drop_item(slot, point)
+	if not result.is_empty():
+		message.emit(result)
+		return
+	cancel_placement()
+
+
 func _try_nuke(screen_position: Vector2) -> void:
 	var point: Variant = _ground_point(screen_position)
 	if point == null:
@@ -301,6 +361,9 @@ func _try_place(screen_position: Vector2, keep_placing: bool) -> void:
 
 
 func _update_ghost() -> void:
+	if held_slot >= 0:
+		_ghost.visible = false
+		return
 	var point: Variant = _ground_point(get_viewport().get_mouse_position())
 	if point == null:
 		_ghost.visible = false

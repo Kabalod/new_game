@@ -37,6 +37,7 @@ func _process(delta: float) -> void:
 		return
 	_try_nuke()
 	_use_bank()
+	_buy_items()
 	if _build_needed_economy():
 		return
 	if randf() < research_chance and _try_research():
@@ -126,6 +127,16 @@ func _try_research() -> bool:
 		if not cost.is_empty() and _side.can_pay(cost):
 			return _side.do_research(best_class, stat).is_empty()
 	return false
+
+
+## Spare gold buys an item it doesn't have yet (wand first).
+func _buy_items() -> void:
+	if _side.get_free_slot() < 0 or _side.get_building_count() < 4:
+		return
+	for item: ItemData in _side.rules.items:
+		if not _side.items.has(item) and _side.gold >= item.price + 300:
+			_side.buy_item(item)
+			return
 
 
 ## Bank: buys income with spare gold, buys food it lacks, sells piles of wood and stone.

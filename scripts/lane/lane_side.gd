@@ -15,6 +15,8 @@ signal food_short(missing: int)
 ## A building was built, upgraded or destroyed.
 signal buildings_changed
 signal castle_destroyed
+## The builder's items changed (bought, sold, dropped, picked up).
+signal items_changed
 
 ## How many random spots to try when placing a new trooper.
 const SPAWN_ATTEMPTS: int = 20
@@ -47,6 +49,8 @@ var research: Dictionary = {}
 var economy_zone: Rect2 = Rect2()
 ## The side's builder (one, can't be hurt, enemies ignore him).
 var builder: Unit = null
+## The builder's inventory: LaneRules.item_slots entries, null = empty slot.
+var items: Array[ItemData] = []
 var castle: LaneBuilding
 ## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
@@ -104,6 +108,8 @@ func place_castle(point: Vector3) -> void:
 func start() -> void:
 	_running = true
 	nuke_cooldown_left = rules.nuke_first_delay
+	if items.size() != rules.item_slots:
+		items.resize(rules.item_slots)
 	if builder == null:
 		_spawn_builder()
 
@@ -490,6 +496,98 @@ func _spawn_builder() -> void:
 	# Out of the unit group: nobody finds him as a target, no area effect touches him.
 	unit.remove_from_group(Unit.GROUP)
 	builder = unit
+	var item_node := BuilderItems.new()
+	item_node.name = "BuilderItems"
+	item_node.side = self
+	unit.add_child(item_node)
+	unit.killed_unit.connect(_on_trooper_killed)  # wand kills pay like troop kills
+
+
+# --- Items ------------------------------------------------------------------
+
+func get_free_slot() -> int:
+	return items.find(null)
+
+
+## Buys an item at the castle into the builder's first free slot. Error text or "".
+func buy_item(item: ItemData) -> String:
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	if get_free_slot() < 0:
+		return "У строителя нет свободных слотов"
+	if gold < item.price:
+		return missing_text({&"gold": item.price})
+	add_gold(-item.price)
+	items[get_free_slot()] = item
+	items_changed.emit()
+	return ""
+
+
+func get_item_sell_price(item: ItemData) -> int:
+	return roundi(item.price * rules.item_sell_share)
+
+
+## Sells the item in `slot` at the castle. Error text or "".
+func sell_item(slot: int) -> String:
+	if slot < 0 or slot >= items.size() or items[slot] == null:
+		return "Слот пуст"
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	add_gold(get_item_sell_price(items[slot]))
+	items[slot] = null
+	items_changed.emit()
+	return ""
+
+
+## Sends the builder to put the item from `slot` on the ground at `point`, in a chest.
+func drop_item(slot: int, point: Vector3) -> String:
+	if slot < 0 or slot >= items.size() or items[slot] == null:
+		return "Слот пуст"
+	if not can_builder_reach(point):
+		return "Строитель не ходит за линию башен"
+	_builder_brain().give_task(LaneBuilder.Task.DROP, point, slot)
+	return ""
+
+
+## Sends the builder to pick up a chest.
+func pick_up(chest: ItemChest) -> String:
+	if not can_builder_reach(chest.global_position):
+		return "Строитель не ходит за линию башен"
+	if get_free_slot() < 0:
+		return "У строителя нет свободных слотов"
+	_builder_brain().give_task(LaneBuilder.Task.PICK_UP, chest.global_position, -1, chest)
+	return ""
+
+
+## Called by the builder next to the spot: the chest appears, the slot empties.
+func put_item_down(slot: int, point: Vector3) -> void:
+	if slot < 0 or slot >= items.size() or items[slot] == null:
+		return
+	var chest := ItemChest.new()
+	chest.item = items[slot]
+	items[slot] = null
+	chest.position = _units_root.to_local(Vector3(point.x, 0.0, point.z))
+	_units_root.add_child(chest)
+	items_changed.emit()
+
+
+## Called by the builder next to the chest.
+func take_item(chest: ItemChest) -> bool:
+	var slot: int = get_free_slot()
+	if slot < 0 or chest == null or not is_instance_valid(chest) or chest.is_queued_for_deletion():
+		return false
+	items[slot] = chest.item
+	chest.queue_free()
+	items_changed.emit()
+	return true
+
+
+func can_builder_reach(point: Vector3) -> bool:
+	return (point.x - get_builder_limit_x()) * forward <= 0.0
+
+
+func _builder_brain() -> LaneBuilder:
+	return builder.get_node("LaneBuilder") as LaneBuilder
 
 
 # --- Forge and bank ---------------------------------------------------------

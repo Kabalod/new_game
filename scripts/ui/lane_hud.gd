@@ -15,6 +15,9 @@ signal menu_pressed
 signal gold_cheat_pressed
 signal sell_pressed
 signal nuke_pressed
+## An inventory slot of the builder was clicked / an item bought at the castle.
+signal item_slot_pressed(slot: int)
+signal buy_item_pressed(item: ItemData)
 ## Forge improvement chosen (class of troops and stat, see LaneForge).
 signal research_pressed(troop_class: StringName, stat: StringName)
 ## Bank: action is &"income", &"sell" or &"buy"; kind is the resource for trade.
@@ -57,6 +60,12 @@ var _info_label: Label
 var _upgrade_button: Button
 var _sell_button: Button
 var _nuke_button: Button
+## The builder's inventory slots and the one being moved (−1 = none).
+var _slot_row: HBoxContainer
+var _slot_buttons: Array[Button] = []
+var _held_slot: int = -1
+
+const SLOT_SIZE: Vector2 = Vector2(62, 34)
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -114,7 +123,41 @@ func set_player_side(side: LaneSide) -> void:
 		button.pressed.connect(func() -> void: build_pressed.emit(i))
 		(_economy_row if building.behind_base else _build_row).add_child(button)
 		_build_buttons.append(button)
+	for button: Button in _slot_buttons:
+		button.queue_free()
+	_slot_buttons.clear()
+	for slot: int in side.rules.item_slots:
+		var button := _make_button("")
+		button.add_theme_font_size_override("font_size", 10)
+		button.custom_minimum_size = SLOT_SIZE
+		button.clip_text = true
+		button.pressed.connect(func() -> void: item_slot_pressed.emit(slot))
+		_slot_row.add_child(button)
+		_slot_buttons.append(button)
+	if not side.items_changed.is_connected(_refresh_slots):
+		side.items_changed.connect(_refresh_slots)
+	_refresh_slots()
 	_refresh()
+
+
+## The item being moved (highlighted slot), from LaneController.held_item_changed.
+func show_held_item(slot: int) -> void:
+	_held_slot = slot
+	_refresh_slots()
+
+
+func _refresh_slots() -> void:
+	if _side == null:
+		return
+	for slot: int in _slot_buttons.size():
+		var button: Button = _slot_buttons[slot]
+		var item: ItemData = _side.items[slot] if slot < _side.items.size() else null
+		button.text = "—" if item == null else item.short_name
+		button.add_theme_color_override("font_color", Color(0.5, 0.5, 0.5) if item == null else item.color.lightened(0.3))
+		button.modulate = Color(1.6, 1.6, 0.8) if slot == _held_slot else Color.WHITE
+		button.tooltip_text = "Пустой слот строителя. Предметы покупаются в замке." if item == null else \
+			"%s\n%s\nЩелчок — взять: потом щелчок по своему замку продаёт за %dз, по земле — строитель выбросит его в сундук." % [
+			item.display_name, item.description, _side.get_item_sell_price(item)]
 
 
 func set_wave(number: int, time_left: float) -> void:
@@ -194,7 +237,7 @@ func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
 		_rebuild_service()
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. Предметы для строителя — в замке. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% LaneController.BUILD_ACTIONS.size()
 		_upgrade_button.visible = false
 		_sell_button.visible = false
@@ -440,7 +483,17 @@ func _build_bottom() -> void:
 	_nuke_button = _make_button("Ядерный удар (N)")
 	_nuke_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3))
 	_nuke_button.pressed.connect(func() -> void: nuke_pressed.emit())
-	build_column.add_child(_nuke_button)
+	var bottom_line := HBoxContainer.new()
+	bottom_line.add_theme_constant_override("separation", 4)
+	build_column.add_child(bottom_line)
+	bottom_line.add_child(_nuke_button)
+	var items_title := Label.new()
+	items_title.text = "  Предметы:"
+	items_title.add_theme_font_size_override("font_size", FONT_SIZE)
+	bottom_line.add_child(items_title)
+	_slot_row = HBoxContainer.new()
+	_slot_row.add_theme_constant_override("separation", 3)
+	bottom_line.add_child(_slot_row)
 	var info_panel := PanelContainer.new()
 	info_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_panel.custom_minimum_size.x = INFO_MIN_WIDTH
@@ -480,6 +533,9 @@ func _rebuild_service(force: bool = false) -> void:
 	for child: Node in _service_grid.get_children():
 		child.queue_free()
 	_service_entries.clear()
+	if building != null and _side != null and building == _side.castle:
+		_build_shop_buttons()
+		return
 	if building == null or _side == null or not _side.buildings.has(building):
 		return
 	match building.building.service:
@@ -527,6 +583,17 @@ func _build_forge_buttons() -> void:
 				var cost: Dictionary = _side.get_research_cost(troop_class, stat)
 				return not cost.is_empty() and _side.can_pay(cost),
 			func() -> void: research_pressed.emit(troop_class, stat), tooltip)
+
+
+## Castle: the item shop (items go to the builder).
+func _build_shop_buttons() -> void:
+	_service_grid.columns = 3
+	for item: ItemData in _side.rules.items:
+		_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
+			func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
+			func() -> void: buy_item_pressed.emit(item),
+			"%s — %d золота\n%s\nПредмет получает строитель (%d слотов)." % [item.display_name, item.price,
+				item.description, _side.rules.item_slots])
 
 
 func _build_bank_buttons() -> void:

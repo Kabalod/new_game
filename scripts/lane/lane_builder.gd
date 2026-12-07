@@ -12,8 +12,20 @@ const LOOK_INTERVAL: float = 0.3
 const SWING_SPEED: float = 9.0
 const SWING_SIZE: float = 0.12
 
+## Errands the player gives (they come before building): put an item down, pick a chest up.
+enum Task { NONE, DROP, PICK_UP }
+
+## Does the errand when this close to its spot, meters.
+const TASK_REACH: float = 1.0
+
 var side: LaneSide
 var job: LaneBuilding = null
+var task: Task = Task.NONE
+var task_point: Vector3 = Vector3.ZERO
+var task_slot: int = -1
+var task_chest: ItemChest = null
+## The item being carried to the drop spot (the errand ends if it left its slot meanwhile).
+var task_item: ItemData = null
 
 var _unit: Unit
 var _look_left: float = 0.0
@@ -30,6 +42,42 @@ func is_busy() -> bool:
 	return job != null
 
 
+## A new errand replaces the old one; building waits until it is done.
+func give_task(kind: Task, point: Vector3, slot: int = -1, chest: ItemChest = null) -> void:
+	task = kind
+	task_point = point
+	task_slot = slot
+	task_chest = chest
+	task_item = side.items[slot] if slot >= 0 else null
+	if job != null:
+		_drop_job()
+	_walking_to = Vector3.INF
+
+
+## Walks to the errand's spot and does it. Returns true while there is an errand.
+func _do_task() -> bool:
+	if task == Task.NONE:
+		return false
+	if task == Task.PICK_UP and (task_chest == null or not is_instance_valid(task_chest)):
+		task = Task.NONE  # somebody took it
+		return false
+	if task == Task.DROP and side.items[task_slot] != task_item:
+		task = Task.NONE  # sold meanwhile
+		return false
+	if UnitMover.flat_distance(_unit.global_position, task_point) > TASK_REACH + _unit.data.body_radius:
+		_go_to(task_point)
+		return true
+	if task == Task.DROP:
+		side.put_item_down(task_slot, task_point)
+	else:
+		side.take_item(task_chest)
+	task = Task.NONE
+	task_chest = null
+	_unit.order_stop()
+	_walking_to = Vector3.INF
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if _unit.is_dead:
 		_drop_job()
@@ -39,6 +87,9 @@ func _physics_process(delta: float) -> void:
 	if not _allowed(here):
 		_walking_to = Vector3.INF
 		_go_to(_clamp(here))
+		return
+	if _do_task():
+		_set_swing(0.0)
 		return
 	if job != null and (not is_instance_valid(job) or job.is_dead or job.is_ready()):
 		job = null
