@@ -82,6 +82,8 @@ var armor_bonus: float = 0.0
 var attack_speed_multiplier: float = 1.0
 ## Mana regeneration of a unit with UnitMana is multiplied by this (forge "Мана" improvement).
 var mana_regen_multiplier: float = 1.0
+## Takes no damage at all (the builder of the "Битва баз" mode).
+var invulnerable: bool = false
 var current_order: Order = Order.STOP
 var attack_phase: AttackPhase = AttackPhase.NONE
 ## Melee unit that can't reach its target because others take all spots around it.
@@ -219,7 +221,7 @@ func _finish_order() -> void:
 ## Lowers health; at zero the unit dies (emits `died`, and `killed_unit` on the source).
 ## Armor lowers the damage unless `ignore_armor` (spells).
 func take_damage(amount: float, source: Unit = null, ignore_armor: bool = false) -> void:
-	if is_dead or amount <= 0.0:
+	if is_dead or amount <= 0.0 or invulnerable:
 		return
 	if not ignore_armor:
 		amount *= get_damage_multiplier()

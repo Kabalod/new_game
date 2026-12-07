@@ -95,7 +95,6 @@ func _ready() -> void:
 	hud.research_pressed.connect(func(troop_class: StringName, stat: StringName) -> void:
 		_report(player.do_research(troop_class, stat)))
 	hud.bank_pressed.connect(_on_bank_pressed)
-	hud.hire_builder_pressed.connect(func() -> void: _report(player.hire_builder()))
 	navigation_region.bake_finished.connect(_on_bake_finished)
 	hud.show_faction_choice(rules.factions)
 

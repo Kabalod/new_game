@@ -1,8 +1,8 @@
 class_name LaneBuilder
 extends Node
-## Brain of a builder of the "Битва баз" mode. Child of the builder unit. Takes the nearest
-## building site of its side that has nobody working on it, walks up to it and builds it
-## (LaneBuilding.add_work); with nothing to build it waits next to the castle.
+## Brain of the builder of the "Битва баз" mode. Child of the builder unit. Takes the nearest
+## building site of its side, walks up to it and builds it (LaneBuilding.add_work); with nothing
+## to build it waits behind the castle. Never goes past the tower lines toward the enemy.
 
 ## Builds when its edge is this close to the site's edge, meters.
 const WORK_REACH: float = 1.2
@@ -33,6 +33,12 @@ func is_busy() -> bool:
 func _physics_process(delta: float) -> void:
 	if _unit.is_dead:
 		_drop_job()
+		return
+	# Pushed past the towers by the crowd: back home side.
+	var here: Vector3 = _unit.global_position
+	if not _allowed(here):
+		_walking_to = Vector3.INF
+		_go_to(_clamp(here))
 		return
 	if job != null and (not is_instance_valid(job) or job.is_dead or job.is_ready()):
 		job = null
@@ -77,7 +83,20 @@ func _approach_point() -> Vector3:
 	return job.global_position + from_site.normalized() * (job.data.body_radius + _unit.data.body_radius + 0.4)
 
 
+## On the own side of the tower lines.
+func _allowed(point: Vector3) -> bool:
+	return (point.x - side.get_builder_limit_x()) * side.forward <= 0.01
+
+
+func _clamp(point: Vector3) -> Vector3:
+	var limit: float = side.get_builder_limit_x() - side.forward * 0.5
+	if (point.x - limit) * side.forward > 0.0:
+		point.x = limit
+	return point
+
+
 func _go_to(point: Vector3) -> void:
+	point = _clamp(point)
 	if _walking_to.distance_to(point) < 0.5:
 		return
 	if UnitMover.flat_distance(_unit.global_position, point) < 0.6:

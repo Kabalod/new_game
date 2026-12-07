@@ -19,16 +19,11 @@ extends Resource
 @export_range(0, 100000) var start_food: int = 30
 
 @export_group("Builders")
-## Buildings are built by builders: a placed building waits for a free builder, who walks there
-## and builds it. Upgrades need no builder but take time too.
+## Buildings are built by the side's one builder: a placed building waits until the builder walks
+## there and builds it (one site after another). The builder can't be hurt and enemies ignore him.
+## Upgrades need no builder but take time too.
 @export var builder_scene: PackedScene
 @export var builder_data: UnitData
-@export_range(0, 20) var start_builders: int = 1
-@export_range(1, 50) var max_builders: int = 5
-## Gold to hire one more builder at the castle.
-@export_range(0, 10000) var builder_price: int = 75
-## A killed builder comes back at the castle after this many seconds.
-@export_range(1.0, 300.0, 1.0) var builder_respawn_time: float = 20.0
 ## Building time: base seconds plus seconds per 100 resources of its price (gold + wood + stone).
 @export_range(0.0, 120.0, 0.5) var build_time_base: float = 4.0
 @export_range(0.0, 120.0, 0.5) var build_seconds_per_100: float = 6.0

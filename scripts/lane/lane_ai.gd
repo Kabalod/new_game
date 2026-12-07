@@ -37,7 +37,6 @@ func _process(delta: float) -> void:
 		return
 	_try_nuke()
 	_use_bank()
-	_hire_builders()
 	if _build_needed_economy():
 		return
 	if randf() < research_chance and _try_research():
@@ -127,14 +126,6 @@ func _try_research() -> bool:
 		if not cost.is_empty() and _side.can_pay(cost):
 			return _side.do_research(best_class, stat).is_empty()
 	return false
-
-
-## More builders when sites wait for them and there is gold to spare.
-func _hire_builders() -> void:
-	var waiting: int = _side.get_sites().size() - _side.get_busy_builders()
-	if waiting > 0 and _side.builder_count < _side.rules.max_builders \
-			and _side.gold >= _side.rules.builder_price + 60:
-		_side.hire_builder()
 
 
 ## Bank: buys income with spare gold, buys food it lacks, sells piles of wood and stone.

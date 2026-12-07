@@ -15,7 +15,6 @@ signal menu_pressed
 signal gold_cheat_pressed
 signal sell_pressed
 signal nuke_pressed
-signal hire_builder_pressed
 ## Forge improvement chosen (class of troops and stat, see LaneForge).
 signal research_pressed(troop_class: StringName, stat: StringName)
 ## Bank: action is &"income", &"sell" or &"buy"; kind is the resource for trade.
@@ -167,12 +166,12 @@ func _refresh() -> void:
 	_wave_label.text = "%s через %d" % ["Первая волна" if _wave_number == 0 else "Волна %d" % (_wave_number + 1),
 		ceili(_wave_time_left)]
 	_top_label.text = ("Золото %d +%d · Дерево %d +%d · Камень %d +%d · Еда %d +%d (войскам −%d)   |   "
-		+ "Постройки %d/%d · Башни %d/%d · Войска %d · Строители %d/%d (заняты %d)") % [
+		+ "Постройки %d/%d · Башни %d/%d · Войска %d · Строитель: %s") % [
 		_side.gold, _side.get_income(&"gold"), _side.wood, _side.get_income(&"wood"),
 		_side.stone, _side.get_income(&"stone"), _side.food, _side.get_income(&"food"), _side.get_food_need(),
 		_side.get_building_count(), _side.rules.max_buildings,
 		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(),
-		_side.builders.size(), _side.builder_count, _side.get_busy_builders()]
+		("занят, строек %d" % _side.get_sites().size()) if not _side.get_sites().is_empty() else "свободен"]
 	var list: Array[BuildingData] = _side.faction.get_build_list()
 	for i: int in _build_buttons.size():
 		var building: BuildingData = list[i]
@@ -195,7 +194,7 @@ func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
 		_rebuild_service()
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строят строители (нанять — у замка). ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЗдания строит строитель: сам идёт к стройкам по очереди. ЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
 			% LaneController.BUILD_ACTIONS.size()
 		_upgrade_button.visible = false
 		_sell_button.visible = false
@@ -481,9 +480,6 @@ func _rebuild_service(force: bool = false) -> void:
 	for child: Node in _service_grid.get_children():
 		child.queue_free()
 	_service_entries.clear()
-	if building != null and _side != null and building == _side.castle:
-		_build_castle_buttons()
-		return
 	if building == null or _side == null or not _side.buildings.has(building):
 		return
 	match building.building.service:
@@ -531,16 +527,6 @@ func _build_forge_buttons() -> void:
 				var cost: Dictionary = _side.get_research_cost(troop_class, stat)
 				return not cost.is_empty() and _side.can_pay(cost),
 			func() -> void: research_pressed.emit(troop_class, stat), tooltip)
-
-
-func _build_castle_buttons() -> void:
-	_service_grid.columns = 1
-	_add_service_button(
-		func() -> String: return "Нанять строителя: %dз (%d/%d)" % [_side.rules.builder_price,
-			_side.builder_count, _side.rules.max_builders],
-		func() -> bool: return _side.builder_count < _side.rules.max_builders and _side.gold >= _side.rules.builder_price,
-		func() -> void: hire_builder_pressed.emit(),
-		"Строители сами идут к заложенным зданиям и строят их. Чем больше строителей, тем больше строек идёт сразу.")
 
 
 func _build_bank_buttons() -> void:

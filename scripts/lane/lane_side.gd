@@ -45,9 +45,8 @@ var bank_purchases: int = 0
 var research: Dictionary = {}
 ## Behind the castle: where economy buildings stand.
 var economy_zone: Rect2 = Rect2()
-## Builders hired (alive or waiting to come back) and the ones walking around now.
-var builder_count: int = 0
-var builders: Array[Unit] = []
+## The side's builder (one, can't be hurt, enemies ignore him).
+var builder: Unit = null
 var castle: LaneBuilding
 ## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
@@ -105,8 +104,7 @@ func place_castle(point: Vector3) -> void:
 func start() -> void:
 	_running = true
 	nuke_cooldown_left = rules.nuke_first_delay
-	while builder_count < rules.start_builders:
-		builder_count += 1
+	if builder == null:
 		_spawn_builder()
 
 
@@ -417,32 +415,25 @@ func sell(target: LaneBuilding) -> String:
 
 # --- Builders ---------------------------------------------------------------
 
-## Hires one more builder at the castle. Returns an error text, "" if done.
-func hire_builder() -> String:
-	if castle == null or castle.is_dead:
-		return "Замок разрушен"
-	if builder_count >= rules.max_builders:
-		return "Строителей уже %d — больше нельзя" % rules.max_builders
-	if gold < rules.builder_price:
-		return missing_text({&"gold": rules.builder_price})
-	add_gold(-rules.builder_price)
-	builder_count += 1
-	_spawn_builder()
-	return ""
-
-
 ## Sites (placed, not built yet) of this side.
 func get_sites() -> Array[LaneBuilding]:
 	return buildings.filter(func(b: LaneBuilding) -> bool: return not b.is_dead and not b.is_ready())
 
 
-func get_busy_builders() -> int:
-	var busy: int = 0
-	for unit: Unit in builders:
-		var brain: LaneBuilder = unit.get_node_or_null("LaneBuilder") as LaneBuilder
-		if brain != null and brain.is_busy():
-			busy += 1
-	return busy
+func is_builder_busy() -> bool:
+	if builder == null:
+		return false
+	var brain: LaneBuilder = builder.get_node_or_null("LaneBuilder") as LaneBuilder
+	return brain != null and brain.is_busy()
+
+
+## How far toward the enemy the builder may go (X): the far end of the tower lines.
+func get_builder_limit_x() -> float:
+	var limit: float = castle.global_position.x if castle != null else 0.0
+	for line: Rect2 in tower_lines:
+		var far_end: float = line.end.x if forward > 0.0 else line.position.x
+		limit = maxf(limit, far_end) if forward > 0.0 else minf(limit, far_end)
+	return limit
 
 
 ## The nearest site nobody works on, now given to `unit` (or null).
@@ -463,7 +454,7 @@ func take_build_job(unit: Unit) -> LaneBuilding:
 	return best
 
 
-## Where idle builders wait: behind the castle.
+## Where the idle builder waits: behind the castle.
 func get_builder_home() -> Vector3:
 	if castle == null:
 		return Vector3.ZERO
@@ -490,17 +481,15 @@ func _spawn_builder() -> void:
 	brain.side = self
 	unit.add_child(brain)
 	unit.position = _units_root.to_local(_find_spawn_spot(get_builder_home(), unit.data.body_radius))
+	unit.invulnerable = true
+	var bar: Node = unit.get_node_or_null("HealthBar")
+	if bar != null:
+		unit.remove_child(bar)
+		bar.free()
 	_units_root.add_child(unit, true)
-	builders.append(unit)
-	unit.died.connect(_on_builder_died.bind(unit))
-
-
-## A killed builder comes back at the castle after a while (the hired number stays).
-func _on_builder_died(unit: Unit) -> void:
-	builders.erase(unit)
-	get_tree().create_timer(rules.builder_respawn_time, false).timeout.connect(func() -> void:
-		if castle != null and not castle.is_dead and builders.size() < builder_count:
-			_spawn_builder())
+	# Out of the unit group: nobody finds him as a target, no area effect touches him.
+	unit.remove_from_group(Unit.GROUP)
+	builder = unit
 
 
 # --- Forge and bank ---------------------------------------------------------
