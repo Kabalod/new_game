@@ -11,3 +11,12 @@ extends Resource
 @export var castle: BuildingData
 ## What the player can build (keys 1, 2, 3… in this order).
 @export var buildings: Array[BuildingData] = []
+## Defense towers (keys after the buildings), built on the tower line at the forest edge.
+@export var towers: Array[BuildingData] = []
+
+
+## Buildings, then towers: the order of the build buttons and keys.
+func get_build_list() -> Array[BuildingData]:
+	var list: Array[BuildingData] = buildings.duplicate()
+	list.append_array(towers)
+	return list

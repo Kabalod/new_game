@@ -15,8 +15,12 @@ extends Resource
 @export_range(0, 100000) var start_gold: int = 250
 
 @export_group("Limits")
-## Buildings per player (the castle doesn't count).
+## Buildings per player (the castle and the towers don't count).
 @export_range(1, 200) var max_buildings: int = 50
+## Defense towers per player.
+@export_range(0, 20) var max_towers: int = 4
+## Tower spots on the tower line are this far apart, meters.
+@export_range(1.0, 10.0, 0.5) var tower_spot_step: float = 3.5
 ## A side's buildings stop sending troops while it has this many alive.
 @export_range(10, 1000) var max_units_per_side: int = 120
 ## Building spots form a grid with this step, meters.

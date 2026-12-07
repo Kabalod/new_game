@@ -1,7 +1,8 @@
 class_name LaneAI
 extends Node
 ## The computer player of the "Битва баз" mode. Every few seconds it spends its gold:
-## builds a new building (in the front rows of its zone) or upgrades one it has.
+## builds a new building (in the front rows of its zone) or a tower (on its tower line),
+## or upgrades one it has.
 ## Put it as a child of the LaneSide it plays for.
 
 ## Seconds between decisions.
@@ -32,7 +33,7 @@ func _process(delta: float) -> void:
 		return
 	var upgradable: Array[LaneBuilding] = _affordable_upgrades()
 	var buildable: Array[BuildingData] = _affordable_buildings()
-	var can_build: bool = not buildable.is_empty() and _side.buildings.size() < _side.rules.max_buildings
+	var can_build: bool = not buildable.is_empty()
 	if not upgradable.is_empty() and (not can_build or randf() < upgrade_chance):
 		_side.upgrade(upgradable.pick_random())
 	elif can_build:
@@ -50,16 +51,19 @@ func _affordable_upgrades() -> Array[LaneBuilding]:
 
 func _affordable_buildings() -> Array[BuildingData]:
 	var result: Array[BuildingData] = []
-	for building: BuildingData in _side.faction.buildings:
-		if building.cost <= _side.gold:
-			result.append(building)
+	var towers_full: bool = _side.get_tower_count() >= _side.rules.max_towers
+	var buildings_full: bool = _side.get_building_count() >= _side.rules.max_buildings
+	for building: BuildingData in _side.faction.get_build_list():
+		if building.cost > _side.gold or (towers_full if building.is_tower else buildings_full):
+			continue
+		result.append(building)
 	return result
 
 
 ## Builds in one of the free spots closest to the enemy.
 func _build(building: BuildingData) -> void:
 	var free_spots: Array[Vector3] = []
-	for spot: Vector3 in _side.get_grid_spots():
+	for spot: Vector3 in _side.get_build_spots(building):
 		if _side.check_build(building, spot).is_empty():
 			free_spots.append(spot)
 	if free_spots.is_empty():

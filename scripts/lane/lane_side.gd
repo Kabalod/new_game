@@ -27,10 +27,12 @@ var faction: FactionData
 var rules: LaneRules
 var gold: int = 0
 var castle: LaneBuilding
-## Built buildings, without the castle.
+## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
 ## Where this side may build (X and Z on the ground).
 var zone: Rect2 = Rect2()
+## Strips along the forest edge where towers stand (X and Z on the ground).
+var tower_lines: Array[Rect2] = []
 ## +1: troops walk toward +X; −1: toward −X.
 var forward: float = 1.0
 var enemy: LaneSide
@@ -100,6 +102,53 @@ func get_alive_troops() -> int:
 
 # --- Building ---------------------------------------------------------------
 
+## Built buildings that count toward the building limit (towers don't).
+func get_building_count() -> int:
+	return buildings.filter(func(b: LaneBuilding) -> bool: return not b.building.is_tower).size()
+
+
+func get_tower_count() -> int:
+	return buildings.filter(func(b: LaneBuilding) -> bool: return b.building.is_tower).size()
+
+
+## The spot nearest to `point` where `building` could stand: a tower spot or a grid spot.
+func snap(building: BuildingData, point: Vector3) -> Vector3:
+	if not building.is_tower:
+		return snap_to_grid(point)
+	var best: Vector3 = point
+	var best_distance: float = INF
+	for spot: Vector3 in get_tower_spots():
+		var distance: float = Vector2(spot.x - point.x, spot.z - point.z).length()
+		if distance < best_distance:
+			best = spot
+			best_distance = distance
+	return best
+
+
+## Every spot where `building` may be put (free or not).
+func get_build_spots(building: BuildingData) -> Array[Vector3]:
+	return get_tower_spots() if building.is_tower else get_grid_spots()
+
+
+## Spots along the middle of every tower line, `LaneRules.tower_spot_step` apart.
+func get_tower_spots() -> Array[Vector3]:
+	var spots: Array[Vector3] = []
+	var step: float = rules.tower_spot_step
+	for line: Rect2 in tower_lines:
+		var x: float = line.get_center().x
+		var count: int = floori(line.size.y / step)
+		for i: int in count:
+			spots.append(Vector3(x, 0.0, line.position.y + (i + 0.5) * step))
+	return spots
+
+
+func _on_tower_line(point: Vector3) -> bool:
+	for line: Rect2 in tower_lines:
+		if line.grow(0.01).has_point(Vector2(point.x, point.z)):
+			return true
+	return false
+
+
 ## The grid spot nearest to `point` (buildings stand only on grid spots).
 func snap_to_grid(point: Vector3) -> Vector3:
 	var step: float = rules.build_grid_step
@@ -126,11 +175,17 @@ func get_grid_spots() -> Array[Vector3]:
 func check_build(building: BuildingData, point: Vector3, check_gold: bool = true) -> String:
 	if castle == null or castle.is_dead:
 		return "Замок разрушен"
-	if buildings.size() >= rules.max_buildings:
+	if building.is_tower:
+		if get_tower_count() >= rules.max_towers:
+			return "Достигнут лимит башен (%d)" % rules.max_towers
+	elif get_building_count() >= rules.max_buildings:
 		return "Достигнут лимит построек (%d)" % rules.max_buildings
 	if check_gold and gold < building.cost:
 		return "Не хватает золота"
-	if not zone.has_point(Vector2(point.x, point.z)):
+	if building.is_tower:
+		if not _on_tower_line(point):
+			return "Башни строятся только на линии у кромки леса"
+	elif not zone.has_point(Vector2(point.x, point.z)):
 		return "Строить можно только на своей площадке"
 	var radius: float = building.stats.body_radius
 	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
@@ -146,7 +201,7 @@ func check_build(building: BuildingData, point: Vector3, check_gold: bool = true
 
 ## Builds `building` at `point` (snapped to the grid). Returns an error text, "" if built.
 func build(building: BuildingData, point: Vector3) -> String:
-	var spot: Vector3 = snap_to_grid(point)
+	var spot: Vector3 = snap(building, point)
 	var problem: String = check_build(building, spot)
 	if not problem.is_empty():
 		return problem

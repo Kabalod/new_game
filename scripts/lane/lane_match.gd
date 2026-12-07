@@ -22,6 +22,9 @@ extends Node3D
 @export var enemy_rally: Vector3 = Vector3(42.0, 0.0, 0.0)
 ## Radius of a gathering zone, meters (troops count it as passed inside it).
 @export_range(1.0, 10.0, 0.5) var rally_radius: float = 3.5
+## Tower lines: strips along the forest edge facing each base, north and south of the road.
+@export var player_tower_lines: Array[Rect2] = [Rect2(-48.0, 7.0, 4.0, 16.0), Rect2(-48.0, -23.0, 4.0, 16.0)]
+@export var enemy_tower_lines: Array[Rect2] = [Rect2(44.0, 7.0, 4.0, 16.0), Rect2(44.0, -23.0, 4.0, 16.0)]
 @export_group("Parts")
 @export var controller: LaneController
 @export var hud: LaneHud
@@ -58,9 +61,9 @@ func start(index: int) -> void:
 		func(f: FactionData) -> bool: return f != player_faction)
 	var enemy_faction: FactionData = others.pick_random() if not others.is_empty() else player_faction
 	player = _make_side("PlayerSide", Unit.Team.PLAYER, player_faction, rules.player_color, player_zone,
-		1.0, player_castle_point.global_position, player_rally)
+		1.0, player_castle_point.global_position, player_rally, player_tower_lines)
 	enemy = _make_side("EnemySide", Unit.Team.ENEMY, enemy_faction, rules.enemy_color, enemy_zone,
-		-1.0, enemy_castle_point.global_position, enemy_rally)
+		-1.0, enemy_castle_point.global_position, enemy_rally, enemy_tower_lines)
 	player.enemy = enemy
 	enemy.enemy = player
 	var ai := LaneAI.new()
@@ -81,17 +84,37 @@ func start(index: int) -> void:
 
 
 func _make_side(side_name: String, team: Unit.Team, faction: FactionData, color: Color, zone: Rect2,
-		direction: float, castle_point: Vector3, rally: Vector3) -> LaneSide:
+		direction: float, castle_point: Vector3, rally: Vector3, tower_lines: Array[Rect2]) -> LaneSide:
 	var side := LaneSide.new()
 	side.name = side_name
 	side.setup(team, faction, rules, color, zone, direction, building_scene, buildings_root, units_root)
 	side.rally_point = rally
 	side.rally_radius = rally_radius
+	side.tower_lines = tower_lines
 	add_child(side)
 	side.place_castle(castle_point)
 	side.buildings_changed.connect(_request_rebake)
 	_add_rally_mark(rally, color)
+	for line: Rect2 in tower_lines:
+		_add_tower_line_mark(line, color)
 	return side
+
+
+## A see-through strip of the side's color on the ground: where its towers may stand.
+func _add_tower_line_mark(line: Rect2, color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(color.darkened(0.3), 0.35)
+	var plane := PlaneMesh.new()
+	plane.size = line.size
+	plane.material = material
+	var mark := MeshInstance3D.new()
+	mark.name = "TowerLineMark"
+	mark.mesh = plane
+	mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mark)
+	mark.global_position = Vector3(line.get_center().x, 0.025, line.get_center().y)
 
 
 ## A see-through circle of the side's color on the ground: its gathering zone.

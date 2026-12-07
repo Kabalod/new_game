@@ -1,7 +1,8 @@
 class_name LaneBuilding
 extends Unit
-## A building of the "Битва баз" mode (also the castle). It is a Unit, so troops can attack it
-## like any other target, but it never walks or hits back.
+## A building of the "Битва баз" mode (also the castle and the towers). It is a Unit, so troops
+## can attack it like any other target. It never walks; only towers hit back (their attack is in
+## `BuildingData.stats`, and Unit's idle logic shoots the nearest enemy in range).
 ## The looks (walls, roof, upgrade marks) are made in code from the building's size.
 
 signal upgraded(level: int)
@@ -9,6 +10,9 @@ signal upgraded(level: int)
 const ROOF_HEIGHT_SHARE: float = 0.55
 const PIP_SIZE: float = 0.35
 const OBSTACLE_DEPTH: float = 0.5
+## Width of the attack range ring, meters.
+const RANGE_RING_WIDTH: float = 0.15
+const RANGE_RING_COLOR: Color = Color(1.0, 1.0, 1.0, 0.45)
 
 ## What this building is. Set by `setup` before it enters the scene.
 var building: BuildingData
@@ -19,6 +23,7 @@ var is_castle: bool = false
 var _team_color: Color = Color.WHITE
 var _roof_color: Color = Color.WHITE
 var _pips: Node3D
+var _range_ring: MeshInstance3D
 
 
 ## Call before adding to the scene.
@@ -56,9 +61,56 @@ func apply_upgrade() -> void:
 	if not can_upgrade():
 		return
 	level += 1
+	if building.is_tower:
+		_upgrade_tower(building.upgrades[level - 1])
 	_update_pips()
 	upgraded.emit(level)
 	stats_changed.emit()
+
+
+## Towers: how far from the tower's center an enemy's edge may be to get shot.
+func get_attack_reach() -> float:
+	return data.body_radius + data.attack_range
+
+
+## Shows or hides the attack range ring (towers only; on selection).
+func set_range_visible(value: bool) -> void:
+	if not building.is_tower:
+		return
+	if _range_ring == null:
+		_range_ring = make_range_ring(get_attack_reach())
+		add_child(_range_ring)
+	_range_ring.visible = value
+
+
+## A flat ring on the ground showing an attack range (also used by the build ghost).
+static func make_range_ring(radius: float) -> MeshInstance3D:
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = RANGE_RING_COLOR
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius - RANGE_RING_WIDTH
+	torus.outer_radius = radius
+	torus.rings = 64
+	torus.material = material
+	var ring := MeshInstance3D.new()
+	ring.name = "RangeRing"
+	ring.mesh = torus
+	ring.position.y = 0.05
+	ring.scale = Vector3(1.0, 0.05, 1.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return ring
+
+
+## A tower upgrade makes the tower itself stronger and gives it the skill.
+func _upgrade_tower(upgrade: BuildingUpgrade) -> void:
+	var old_max_health: float = get_max_health()
+	health_multiplier += upgrade.health_bonus
+	damage_multiplier += upgrade.damage_bonus
+	_on_max_health_changed(old_max_health)
+	if upgrade.skill != null:
+		upgrade.skill.attach(self)
 
 
 ## Extra troop health from all upgrades done (+0.4 = 40% more).
@@ -112,6 +164,9 @@ func _build_visual() -> void:
 	var height: float = building.height
 	var walls_material := _material(_team_color.darkened(0.15))
 	var roof_material := _material(_roof_color)
+	if building.is_tower:
+		_build_tower_visual(visual, walls_material)
+		return
 	# Walls: "Body" is what flashes on a hit and lights up when selected.
 	var walls := BoxMesh.new()
 	walls.size = Vector3(radius * 1.5, height, radius * 1.5)
@@ -150,6 +205,35 @@ func _build_visual() -> void:
 	_pips = Node3D.new()
 	_pips.name = "Pips"
 	_pips.position = Vector3(0.0, height * 0.75, -radius * 0.78)
+	visual.add_child(_pips)
+	_update_pips()
+
+
+## Tower: round walls, a wider top with the faction's color and a glowing piece of the tower's
+## own color (its kind).
+func _build_tower_visual(visual: Node3D, walls_material: StandardMaterial3D) -> void:
+	var radius: float = data.body_radius
+	var height: float = building.height
+	var walls := CylinderMesh.new()
+	walls.top_radius = radius * 0.8
+	walls.bottom_radius = radius
+	walls.height = height
+	walls.material = walls_material
+	_add_mesh(visual, "Body", walls, Vector3(0.0, height * 0.5, 0.0))
+	var top := CylinderMesh.new()
+	top.top_radius = radius * 1.05
+	top.bottom_radius = radius * 0.95
+	top.height = height * 0.15
+	top.material = _material(_roof_color)
+	_add_mesh(visual, "Top", top, Vector3(0.0, height + top.height * 0.5, 0.0))
+	var accent := SphereMesh.new()
+	accent.radius = radius * 0.4
+	accent.height = radius * 0.8
+	accent.material = _material(building.accent_color, 0.6)
+	_add_mesh(visual, "Accent", accent, Vector3(0.0, height + top.height + accent.radius, 0.0))
+	_pips = Node3D.new()
+	_pips.name = "Pips"
+	_pips.position = Vector3(0.0, height * 0.7, -radius * 0.92)
 	visual.add_child(_pips)
 	_update_pips()
 

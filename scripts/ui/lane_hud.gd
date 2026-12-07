@@ -68,8 +68,9 @@ func set_player_side(side: LaneSide) -> void:
 	for button: Button in _build_buttons:
 		button.queue_free()
 	_build_buttons.clear()
-	for i: int in side.faction.buildings.size():
-		var building: BuildingData = side.faction.buildings[i]
+	var list: Array[BuildingData] = side.faction.get_build_list()
+	for i: int in list.size():
+		var building: BuildingData = list[i]
 		var button := _make_button("")
 		button.custom_minimum_size = Vector2(130, 64)
 		button.tooltip_text = _building_tooltip(building)
@@ -123,11 +124,12 @@ func _refresh() -> void:
 	var enemy_text: String = ""
 	if _side.enemy != null:
 		enemy_text = "   |   Враг: %s, построек %d" % [_side.enemy.faction.display_name, _side.enemy.buildings.size()]
-	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Войска: %d   |   %s%s" % [
-		_side.gold, _side.get_wave_income(), _side.buildings.size(), _side.rules.max_buildings,
-		_side.get_alive_troops(), wave_text, enemy_text]
+	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Башни: %d/%d   |   Войска: %d   |   %s%s" % [
+		_side.gold, _side.get_wave_income(), _side.get_building_count(), _side.rules.max_buildings,
+		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(), wave_text, enemy_text]
+	var list: Array[BuildingData] = _side.faction.get_build_list()
 	for i: int in _build_buttons.size():
-		var building: BuildingData = _side.faction.buildings[i]
+		var building: BuildingData = list[i]
 		_build_buttons[i].text = "%d. %s\n%d золота" % [i + 1, building.display_name, building.cost]
 		_build_buttons[i].modulate = Color.WHITE if _side.gold >= building.cost else Color(1, 1, 1, 0.5)
 	_refresh_info()
@@ -165,6 +167,10 @@ func _building_info(building: LaneBuilding) -> String:
 	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
 	if data.gold_per_wave > 0:
 		lines.append("Доход: +%d золота каждую волну" % data.gold_per_wave)
+	if data.is_tower:
+		lines.append("Башня: урон %d, выстрел раз в %.1f с, дальность %.1f м" % [
+			roundi(building.get_attack_damage()), data.stats.attack_cooldown, data.stats.attack_range])
+		lines.append(_attack_kind(data.stats))
 	if data.unit_data != null:
 		lines.append("Каждую волну: %s ×%d (+%d%% здоровья, +%d%% урона)" % [data.unit_data.display_name,
 			data.units_per_wave, roundi(building.get_troop_health_bonus() * 100.0),
@@ -203,6 +209,13 @@ func _building_tooltip(building: BuildingData) -> String:
 		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d)" % [unit.display_name,
 			building.units_per_wave, roundi(unit.max_health), roundi(unit.attack_damage)]
 		text += "\n" + _attack_kind(unit)
+	if building.is_tower:
+		var stats: UnitData = building.stats
+		text += "\nБашня: урон %d, выстрел раз в %.1f с, дальность %.1f м, здоровье %d" % [
+			roundi(stats.attack_damage), stats.attack_cooldown, stats.attack_range, roundi(stats.max_health)]
+		text += "\n" + _attack_kind(stats)
+		text += "\nСтроится на линии у кромки леса, не больше %d. Улучшения усиливают саму башню." \
+			% _side.rules.max_towers
 	for i: int in building.upgrades.size():
 		var upgrade: BuildingUpgrade = building.upgrades[i]
 		if upgrade.skill != null:

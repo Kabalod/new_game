@@ -17,8 +17,10 @@ const RAY_LENGTH: float = 500.0
 const UNIT_MASK: int = 4 | Unit.AIR_LAYER
 const GHOST_OK_COLOR: Color = Color(0.3, 1.0, 0.4, 0.45)
 const GHOST_BAD_COLOR: Color = Color(1.0, 0.25, 0.2, 0.45)
-## Actions that start building the 1st, 2nd, 3rd… building of the faction.
-const BUILD_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"item_4", &"item_5", &"item_6"]
+## Actions that start building the 1st, 2nd, 3rd… entry of the faction's build list
+## (buildings, then towers).
+const BUILD_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"item_4", &"item_5", &"item_6",
+	&"item_7", &"item_8"]
 
 @export var camera: Camera3D
 ## The see-through building is added here.
@@ -31,6 +33,8 @@ var selected: Unit = null
 var _placing: BuildingData = null
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
+## Attack range of the tower being placed (child of the ghost).
+var _ghost_ring: MeshInstance3D
 
 
 func _ready() -> void:
@@ -48,11 +52,14 @@ func is_placing() -> bool:
 	return _placing != null
 
 
-## Starts placing the faction's building number `index` (0-based).
+## Starts placing entry number `index` (0-based) of the faction's build list.
 func start_placement(index: int) -> void:
-	if side == null or index < 0 or index >= side.faction.buildings.size():
+	if side == null:
 		return
-	var building: BuildingData = side.faction.buildings[index]
+	var list: Array[BuildingData] = side.faction.get_build_list()
+	if index < 0 or index >= list.size():
+		return
+	var building: BuildingData = list[index]
 	if side.gold < building.cost:
 		message.emit("Не хватает золота: нужно %d" % building.cost)
 		return
@@ -63,6 +70,13 @@ func start_placement(index: int) -> void:
 	mesh.height = building.height
 	mesh.material = _ghost_material
 	_ghost.mesh = mesh
+	if _ghost_ring != null:
+		_ghost_ring.queue_free()
+		_ghost_ring = null
+	if building.is_tower:
+		_ghost_ring = LaneBuilding.make_range_ring(building.stats.body_radius + building.stats.attack_range)
+		_ghost_ring.position.y = -building.height * 0.5 + 0.05
+		_ghost.add_child(_ghost_ring)
 	_update_ghost()
 
 
@@ -89,11 +103,15 @@ func select(unit: Unit) -> void:
 		return
 	if selected != null and is_instance_valid(selected):
 		selected.set_highlighted(false)
+		if selected is LaneBuilding:
+			(selected as LaneBuilding).set_range_visible(false)
 		if selected.died.is_connected(_on_selected_died):
 			selected.died.disconnect(_on_selected_died)
 	selected = unit
 	if selected != null:
 		selected.set_highlighted(true)
+		if selected is LaneBuilding:
+			(selected as LaneBuilding).set_range_visible(true)
 		selected.died.connect(_on_selected_died)
 	selection_changed.emit(selected)
 
@@ -158,7 +176,7 @@ func _update_ghost() -> void:
 	if point == null:
 		_ghost.visible = false
 		return
-	var spot: Vector3 = side.snap_to_grid(point)
+	var spot: Vector3 = side.snap(_placing, point)
 	_ghost.visible = true
 	_ghost.global_position = spot + Vector3(0.0, _placing.height * 0.5, 0.0)
 	var ok: bool = side.check_build(_placing, spot).is_empty()

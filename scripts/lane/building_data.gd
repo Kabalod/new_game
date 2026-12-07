@@ -9,6 +9,9 @@ extends Resource
 @export_range(0, 10000) var cost: int = 100
 ## Gold its owner gets every wave while the building stands.
 @export_range(0, 1000) var gold_per_wave: int = 0
+## Defense tower: stands on the tower line at the forest edge, shoots by itself (its attack is in
+## `stats`), sends no troops; its upgrades make the tower itself stronger.
+@export var is_tower: bool = false
 ## The building's own health, armor, size (body_radius) and the gold for destroying it.
 @export var stats: UnitData
 
@@ -25,6 +28,8 @@ extends Resource
 
 @export_group("Look")
 @export_range(1.0, 10.0, 0.1) var height: float = 2.4
+## Towers: color of the top piece, so tower kinds are easy to tell apart.
+@export var accent_color: Color = Color(1.0, 1.0, 1.0)
 
 
 func get_max_level() -> int:

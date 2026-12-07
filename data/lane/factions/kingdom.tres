@@ -22,6 +22,9 @@
 [ext_resource type="Resource" path="res://data/lane/units/griffin_rider.tres" id="20_grif"]
 [ext_resource type="Resource" path="res://data/lane/units/catapult.tres" id="21_cata"]
 [ext_resource type="PackedScene" path="res://scenes/units/siege_engine.tscn" id="22_sieg"]
+[ext_resource type="Resource" path="res://data/lane/towers/arrow_tower.tres" id="23_twar"]
+[ext_resource type="Resource" path="res://data/lane/towers/magic_tower.tres" id="24_twmg"]
+[ext_resource type="Resource" path="res://data/lane/towers/siege_tower.tres" id="25_twsg"]
 
 [sub_resource type="Resource" id="Resource_nf5jb"]
 script = ExtResource("2_4654e")
@@ -349,3 +352,4 @@ description = "Мечники, лучники и маги. Ровная арми
 color = Color(0.95, 0.78, 0.3, 1)
 castle = SubResource("Resource_mqj4a")
 buildings = Array[ExtResource("1_opnv3")]([SubResource("Resource_pkscv"), SubResource("Resource_sq1qq"), SubResource("Resource_0phsw"), SubResource("Resource_nest"), SubResource("Resource_works")])
+towers = Array[ExtResource("1_opnv3")]([ExtResource("23_twar"), ExtResource("24_twmg"), ExtResource("25_twsg")])

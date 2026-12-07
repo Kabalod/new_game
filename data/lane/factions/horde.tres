@@ -22,6 +22,9 @@
 [ext_resource type="Resource" path="res://data/lane/units/wyvern_rider.tres" id="20_wyvr"]
 [ext_resource type="Resource" path="res://data/lane/units/stone_thrower.tres" id="21_ston"]
 [ext_resource type="PackedScene" path="res://scenes/units/siege_engine.tscn" id="22_sieg"]
+[ext_resource type="Resource" path="res://data/lane/towers/arrow_tower.tres" id="23_twar"]
+[ext_resource type="Resource" path="res://data/lane/towers/magic_tower.tres" id="24_twmg"]
+[ext_resource type="Resource" path="res://data/lane/towers/siege_tower.tres" id="25_twsg"]
 
 [sub_resource type="Resource" id="Resource_qqeq8"]
 script = ExtResource("2_juxfb")
@@ -350,3 +353,4 @@ description = "Быстрые налётчики, могучие огры и ш�
 color = Color(0.5, 0.75, 0.3, 1)
 castle = SubResource("Resource_6128l")
 buildings = Array[ExtResource("1_n6qhq")]([SubResource("Resource_bvy3t"), SubResource("Resource_6ard7"), SubResource("Resource_oxxpi"), SubResource("Resource_lair"), SubResource("Resource_camp")])
+towers = Array[ExtResource("1_n6qhq")]([ExtResource("23_twar"), ExtResource("24_twmg"), ExtResource("25_twsg")])

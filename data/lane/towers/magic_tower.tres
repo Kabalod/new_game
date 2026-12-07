@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/building_data.gd" id="1_bdata"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_udata"]
+[ext_resource type="Script" path="res://scripts/lane/building_upgrade.gd" id="3_upgr"]
+[ext_resource type="Script" path="res://scripts/lane/stat_skill.gd" id="4_stat"]
+[ext_resource type="Script" path="res://scripts/lane/on_hit_skill.gd" id="5_onhit"]
+[ext_resource type="Script" path="res://scripts/lane/cast_skill.gd" id="6_cast"]
+[ext_resource type="PackedScene" path="res://scenes/effects/magic_bolt.tscn" id="7_proj"]
+[ext_resource type="Resource" path="res://data/lane/abilities/fireball.tres" id="8_fire"]
+[ext_resource type="Resource" path="res://data/lane/abilities/frost_grip.tres" id="9_frost"]
+
+[sub_resource type="Resource" id="Resource_stats"]
+script = ExtResource("2_udata")
+display_name = "Магическая башня"
+max_health = 700.0
+body_radius = 1.0
+armor = 4.0
+gold_reward = 20
+move_speed = 0.5
+turn_speed = 720.0
+attack_damage = 18.0
+attack_range = 8.0
+attack_cooldown = 1.4
+attack_point = 0.3
+attack_backswing = 0.2
+projectile_speed = 14.0
+attack_is_magic = true
+acquire_range = 8.0
+projectile_scene = ExtResource("7_proj")
+
+[sub_resource type="Resource" id="Resource_skill1"]
+script = ExtResource("6_cast")
+ability = ExtResource("8_fire")
+trigger_range = 8.0
+display_name = "Огненный шар"
+
+[sub_resource type="Resource" id="Resource_up1"]
+script = ExtResource("3_upgr")
+cost = 110
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_skill1")
+
+[sub_resource type="Resource" id="Resource_skill2"]
+script = ExtResource("6_cast")
+ability = ExtResource("9_frost")
+trigger_range = 8.0
+display_name = "Ледяная хватка"
+
+[sub_resource type="Resource" id="Resource_up2"]
+script = ExtResource("3_upgr")
+cost = 160
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_skill2")
+
+[sub_resource type="Resource" id="Resource_skill3"]
+script = ExtResource("4_stat")
+bonus_damage = 10.0
+display_name = "Сила стихий"
+
+[sub_resource type="Resource" id="Resource_up3"]
+script = ExtResource("3_upgr")
+cost = 220
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_skill3")
+
+[resource]
+script = ExtResource("1_bdata")
+display_name = "Магическая башня"
+description = "Магические снаряды (без учёта брони) по земле и по воздуху. Улучшения дают заклинания."
+cost = 160
+is_tower = true
+stats = SubResource("Resource_stats")
+units_per_wave = 0
+upgrades = Array[ExtResource("3_upgr")]([SubResource("Resource_up1"), SubResource("Resource_up2"), SubResource("Resource_up3")])
+height = 4.0
+accent_color = Color(0.6, 0.4, 1, 1)
