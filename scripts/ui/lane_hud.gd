@@ -230,7 +230,7 @@ func _building_tooltip(building: BuildingData) -> String:
 		text += "\n" + _attack_kind(stats)
 		text += "\nСтроится на линии у дороги, не больше %d. Улучшения усиливают саму башню." \
 			% _side.rules.max_towers
-		text += "\nБез здоровья засыпает: неуязвима и не стреляет, за %d с чинится и встаёт того же уровня." \
+		text += "\nБез здоровья засыпает: не стреляет, враги её не замечают и идут мимо; за %d с чинится и встаёт того же уровня." \
 			% roundi(building.repair_time)
 	for i: int in building.upgrades.size():
 		var upgrade: BuildingUpgrade = building.upgrades[i]
