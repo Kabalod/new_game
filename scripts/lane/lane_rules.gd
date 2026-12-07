@@ -106,6 +106,8 @@ extends Resource
 @export var enemy_color: Color = Color(0.9, 0.25, 0.2)
 ## Color variant of the building models (assets/models/kaykit/buildings/<color>/) for each side.
 @export var player_model_color: String = "blue"
+## Red gradient over enemy heroes and the frame of their health bar.
+@export var enemy_hero_color: Color = Color(0.95, 0.1, 0.08)
 @export var enemy_model_color: String = "red"
 ## Factions to choose from at the start (the computer takes another one).
 @export var factions: Array[FactionData] = []

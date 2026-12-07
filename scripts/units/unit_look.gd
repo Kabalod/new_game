@@ -17,6 +17,8 @@ var _body: MeshInstance3D
 ## Parts of a model (when there is no single "Body").
 var _parts: Array[MeshInstance3D] = []
 var _highlighted: bool = false
+## Shown when there is no highlight or flash (the red of an enemy hero), may be null.
+var _tint: Material = null
 var _flash_left: float = 0.0
 
 static var _highlight_material: StandardMaterial3D = _make_overlay(Color(1.0, 1.0, 1.0, 0.25))
@@ -50,6 +52,12 @@ func set_windup_scale(value: float) -> void:
 	refresh()
 
 
+## A lasting overlay on the model (enemy heroes: red gradient); null = none.
+func set_tint(material: Material) -> void:
+	_tint = material
+	_update_overlay()
+
+
 func set_highlighted(value: bool) -> void:
 	_highlighted = value
 	_update_overlay()
@@ -72,6 +80,7 @@ func update(delta: float) -> void:
 func play_death(then_free: bool) -> void:
 	_flash_left = 0.0
 	_highlighted = false
+	_tint = null
 	_update_overlay()
 	windup_scale = 1.0
 	refresh()
@@ -88,7 +97,7 @@ func play_death(then_free: bool) -> void:
 
 
 func _update_overlay() -> void:
-	var overlay: Material = null
+	var overlay: Material = _tint
 	if _flash_left > 0.0:
 		overlay = _flash_material
 	elif _highlighted:

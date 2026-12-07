@@ -120,6 +120,25 @@ func set_team_color(color: Color) -> void:
 		model.set_team_color(color)
 
 
+const ENEMY_TINT_SHADER: Shader = preload("res://assets/shaders/enemy_tint.gdshader")
+var _enemy_tint: ShaderMaterial = null
+
+
+## Enemy heroes: a red gradient over the body (strong at the feet) and a red frame around the
+## health bar, so they can't be taken for the player's own heroes.
+func mark_as_enemy_hero(color: Color) -> void:
+	_enemy_tint = ShaderMaterial.new()
+	_enemy_tint.shader = ENEMY_TINT_SHADER
+	_enemy_tint.set_shader_parameter(&"tint_color", color)
+	var model_height: float = 2.2 * (data.model.scale if data != null and data.model != null else 0.9)
+	_enemy_tint.set_shader_parameter(&"model_height", model_height)
+	if _look != null:
+		_look.set_tint(_enemy_tint)
+	var bar: HealthBar = get_node_or_null("HealthBar") as HealthBar
+	if bar != null:
+		bar.set_frame_color(color)
+
+
 ## A cast animation (heroes and troops that cast); `animation` empty = the model's own.
 func play_cast_animation(animation: StringName = &"") -> void:
 	if model != null:
@@ -137,6 +156,8 @@ func _ready() -> void:
 	if model != null and _ring_color.a > 0.0:
 		model.set_team_color(_ring_color)
 	_look = UnitLook.new(self)
+	if _enemy_tint != null:
+		_look.set_tint(_enemy_tint)
 	health = get_max_health()
 	health_changed.emit(health, get_max_health())
 
@@ -805,6 +826,7 @@ func revive(point: Vector3) -> void:
 	health = get_max_health()
 	if model != null:
 		model.reset()
+	_look.set_tint(_enemy_tint)
 	_look.refresh()
 	health_changed.emit(health, get_max_health())
 	revived.emit()

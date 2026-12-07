@@ -31,6 +31,7 @@ func _ready() -> void:
 	_unit.health_changed.connect(_on_health_changed)
 	_unit.died.connect(_on_unit_died)
 	_unit.revived.connect(show)
+	_update_frame()
 
 
 func _process(_delta: float) -> void:
@@ -49,6 +50,8 @@ func _process(_delta: float) -> void:
 	position = (camera.unproject_position(point) - size * 0.5).round()
 	if not _mana_watched:
 		_watch_mana()
+		if _mana_watched:
+			_update_frame()
 	_update_progress()
 
 
@@ -97,6 +100,39 @@ func _watch_mana() -> void:
 	else:
 		hero.mana_changed.connect(_on_mana_changed)
 		_on_mana_changed(hero.mana, hero.get_max_mana())
+
+
+## A frame around the bar (and the mana strip): red for enemy heroes. Transparent = none.
+func set_frame_color(color: Color) -> void:
+	_frame_color = color
+	if not is_node_ready():
+		return
+	_update_frame()
+
+
+var _frame_color: Color = Color(0, 0, 0, 0)
+var _frame: Panel
+const FRAME_WIDTH: int = 2
+
+
+func _update_frame() -> void:
+	if _frame_color.a <= 0.0:
+		if _frame != null:
+			_frame.visible = false
+		return
+	if _frame == null:
+		_frame = Panel.new()
+		_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_frame)
+	var style := StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = _frame_color
+	style.set_border_width_all(FRAME_WIDTH)
+	_frame.add_theme_stylebox_override("panel", style)
+	var bottom: float = size.y + (MANA_HEIGHT if _mana_watched else 0.0)
+	_frame.position = Vector2(-FRAME_WIDTH, -FRAME_WIDTH)
+	_frame.size = Vector2(size.x + FRAME_WIDTH * 2, bottom + FRAME_WIDTH * 2)
+	_frame.visible = true
 
 
 func _on_mana_changed(current: float, maximum: float) -> void:

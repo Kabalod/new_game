@@ -630,6 +630,8 @@ func buy_potion(item: ItemData, index: int) -> String:
 ## Body in the side's color, nose and blade in the hero's own color.
 func paint_hero(unit: Hero, data: HeroData) -> void:
 	unit.set_team_color(color)
+	if team != Unit.Team.PLAYER:
+		unit.mark_as_enemy_hero(rules.enemy_hero_color)
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D
 	if body != null:
 		var material := StandardMaterial3D.new()
