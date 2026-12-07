@@ -79,6 +79,7 @@ func _ready() -> void:
 	hud.upgrade_pressed.connect(controller.upgrade_selected)
 	hud.restart_pressed.connect(_on_restart_pressed)
 	hud.menu_pressed.connect(_on_menu_pressed)
+	hud.gold_cheat_pressed.connect(_on_gold_cheat_pressed)
 	controller.selection_changed.connect(hud.show_selection)
 	controller.message.connect(hud.show_message)
 	navigation_region.bake_finished.connect(_on_bake_finished)
@@ -209,6 +210,14 @@ func _on_bake_finished() -> void:
 func _on_restart_pressed() -> void:
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+func _on_gold_cheat_pressed() -> void:
+	if player == null or enemy == null:
+		return
+	player.add_gold(LaneHud.CHEAT_GOLD)
+	enemy.add_gold(LaneHud.CHEAT_GOLD)
+	hud.show_message("+%d золота обоим игрокам" % LaneHud.CHEAT_GOLD)
 
 
 func _on_menu_pressed() -> void:

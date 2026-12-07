@@ -11,6 +11,8 @@ signal build_pressed(index: int)
 signal upgrade_pressed
 signal restart_pressed
 signal menu_pressed
+## Test button: gold for both players.
+signal gold_cheat_pressed
 
 ## How often the texts are refreshed, seconds.
 const REFRESH_TIME: float = 0.2
@@ -18,6 +20,8 @@ const MESSAGE_TIME: float = 2.5
 const FONT_SIZE: int = 16
 const BUILD_ICON_SIZE: Vector2 = Vector2(72, 72)
 const INFO_MIN_WIDTH: float = 380.0
+## Gold the test button gives to each player.
+const CHEAT_GOLD: int = 2000
 
 var _side: LaneSide
 var _selected: Unit = null
@@ -268,6 +272,14 @@ func _build_top_bar() -> void:
 	_top_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	_top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(_top_label)
+	var cheat := _make_button("+%d золота обоим" % CHEAT_GOLD)
+	cheat.tooltip_text = "Тестовая кнопка: даёт по %d золота вам и компьютеру" % CHEAT_GOLD
+	cheat.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	cheat.offset_top = 36.0
+	cheat.offset_right = -8.0
+	cheat.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	cheat.pressed.connect(func() -> void: gold_cheat_pressed.emit())
+	add_child(cheat)
 	_wave_label = Label.new()
 	_wave_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_wave_label.offset_top = 36.0
