@@ -10,6 +10,11 @@ extends Control
 @onready var _unit: Unit = get_parent() as Unit
 @onready var _fill: ColorRect = $Fill
 
+## "Битва баз": bars over troops show only while Alt (show_health_bars) is held; heroes and
+## buildings always show theirs.
+## Set by LaneMatch while the match is open.
+static var only_on_alt: bool = false
+
 const MANA_HEIGHT: float = 3.0
 const MANA_COLOR: Color = Color(0.3, 0.55, 1.0)
 
@@ -36,6 +41,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if _unit.is_dead and not _unit.shows_health_when_dead():
+		visible = false
+		return
+	if only_on_alt and not _unit is LaneBuilding and not _unit is Hero \
+			and not Input.is_action_pressed("show_health_bars"):
 		visible = false
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()

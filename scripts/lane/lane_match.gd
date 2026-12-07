@@ -64,6 +64,7 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	HealthBar.only_on_alt = false
 	Engine.physics_ticks_per_second = _old_physics_ticks
 	get_tree().physics_interpolation = _old_interpolation
 	get_tree().node_added.disconnect(_on_node_added)
@@ -78,6 +79,7 @@ func _on_node_added(node: Node) -> void:
 
 
 func _ready() -> void:
+	HealthBar.only_on_alt = true
 	assert(rules != null and not rules.factions.is_empty(), "LaneMatch needs LaneRules with factions")
 	# Moved every frame in _process: drawn where it is, not interpolated.
 	camera_rig.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
