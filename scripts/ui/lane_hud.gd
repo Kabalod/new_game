@@ -82,8 +82,14 @@ var _auto_button: Button
 ## The active hero's bag (6 slots), under its abilities.
 var _bag_row: HBoxContainer
 var _bag_buttons: Array[Button] = []
-## Castle shop: the hero potions are bought for (index in LaneSide.heroes).
-var _shop_hero: int = 0
+## Castle shop: who buys (−1 = the builder, else a hero index in LaneSide.heroes).
+var _buyer: int = -1
+## The text above the bottom panel ("Этот персонаж не может купить предмет").
+var _notice_label: Label
+var _notice_left: float = 0.0
+
+const NOTICE_TIME: float = 2.5
+const CANT_BUY_TEXT: String = "Этот персонаж не может купить предмет"
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -102,6 +108,15 @@ func _ready() -> void:
 	add_child(_hero_panels)
 	_hero_panels.hero_card_pressed.connect(func(index: int) -> void: hero_card_pressed.emit(index))
 	_hero_panels.squad_member_pressed.connect(func(hero: Hero) -> void: squad_member_pressed.emit(hero))
+	_notice_label = Label.new()
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_label.add_theme_font_size_override("font_size", 18)
+	_notice_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35))
+	_notice_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_notice_label.add_theme_constant_override("outline_size", 6)
+	_notice_label.visible = false
+	add_child(_notice_label)
 	_build_choice_overlay()
 	_build_end_overlay()
 	_bottom.visible = false
@@ -231,6 +246,13 @@ func _process(delta: float) -> void:
 		_message_left -= delta
 		if _message_left <= 0.0:
 			_message_label.visible = false
+	if _notice_left > 0.0:
+		_notice_left -= delta
+		_notice_label.visible = _notice_left > 0.0
+		var label_size: Vector2 = _notice_label.get_combined_minimum_size()
+		_notice_label.size = label_size
+		_notice_label.position = Vector2((get_viewport().get_visible_rect().size.x - label_size.x) * 0.5,
+			_bottom.position.y - _hero_panels.get_squad_height() - label_size.y - 6.0)
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh_left = REFRESH_TIME
@@ -257,6 +279,8 @@ func _refresh() -> void:
 		var button: Button = entry.button
 		button.text = (entry.text as Callable).call()
 		button.disabled = not (entry.enabled as Callable).call()
+		var dim: Callable = entry.dim
+		button.modulate = Color(1.0, 1.0, 1.0, 0.45) if dim.is_valid() and dim.call() else Color.WHITE
 	_refresh_nuke()
 	_refresh_info()
 
@@ -708,56 +732,69 @@ func _build_shop_buttons() -> void:
 			"%s: %s\nКачается до %d уровня: 3 навыка, ультимейт и пассивный навык +2 ко всем характеристикам. Опыт — за врагов, погибших рядом. Погибший герой не возвращается сам: его покупают снова, дороже на %dз за уровень, и он выходит с тем же уровнем." % [
 				data.display_name, ", ".join(data.abilities.map(func(a: AbilityData) -> String: return a.display_name)),
 				data.max_level, _side.rules.hero_price_per_level])
-	for item: LaneItemData in _side.rules.items:
-		_add_shop_item_button(item)
-	if _side.rules.potions.is_empty():
-		return
 	_add_service_button(
-		func() -> String:
-			var hero: Hero = _shop_target()
-			return "Зелья для:\n%s ▸" % (hero.data.display_name if hero != null else "нет героя"),
-		func() -> bool: return _side.get_alive_heroes().size() > 1,
-		func() -> void: _next_shop_hero(),
-		"Какому герою покупать зелья. Щелчок — следующий живой герой.")
+		func() -> String: return "Покупатель:\n%s ▸" % _buyer_name(),
+		func() -> bool: return true,
+		func() -> void: _next_buyer(),
+		"Кто покупает: строитель (его предметы) или живой герой (зелья). Щелчок — следующий.")
+	for item: LaneItemData in _side.rules.items:
+		_add_service_button(func() -> String: return "%s\n%dз, строителю" % [item.display_name, item.price],
+			func() -> bool: return _buyer >= 0 or (_side.gold >= item.price and _side.get_free_slot() >= 0),
+			func() -> void:
+				if _buyer >= 0:
+					show_notice(CANT_BUY_TEXT)
+				else:
+					buy_item_pressed.emit(item),
+			"%s — %d золота\n%s\nПредмет получает только строитель (%d слотов), героям он не продаётся." % [
+				item.display_name, item.price, item.description, _side.rules.item_slots],
+			func() -> bool: return _buyer >= 0)
 	for potion: ItemData in _side.rules.potions:
 		_add_service_button(
 			func() -> String:
-				var hero: Hero = _shop_target()
-				var have: int = hero.count_item(potion) if hero != null else 0
-				return "%s\n%dз (есть %d/%d)" % [potion.display_name, potion.cost, have, potion.max_stack],
+				var hero: Hero = _buyer_hero()
+				if hero == null:
+					return "%s\n%dз, героям" % [potion.display_name, potion.cost]
+				return "%s\n%dз (есть %d/%d)" % [potion.display_name, potion.cost, hero.count_item(potion), potion.max_stack],
 			func() -> bool:
-				var hero: Hero = _shop_target()
-				return hero != null and hero.can_add_item(potion) and _side.gold >= potion.cost,
-			func() -> void: buy_potion_pressed.emit(potion, _side.heroes.find(_shop_target())),
-			potion.get_tooltip() + "\nЗелье попадает в сумку героя, выбранного кнопкой «Зелья для»; пьётся щелчком по нему в сумке.")
+				var hero: Hero = _buyer_hero()
+				return hero == null or (hero.can_add_item(potion) and _side.gold >= potion.cost),
+			func() -> void:
+				if _buyer_hero() == null:
+					show_notice(CANT_BUY_TEXT)
+				else:
+					buy_potion_pressed.emit(potion, _buyer),
+			potion.get_tooltip() + "\nТолько для героев: зелье попадает в сумку героя-покупателя; пьётся щелчком по нему в сумке.",
+			func() -> bool: return _buyer_hero() == null)
 
 
-## The living hero potions go to (the chosen one, or the first living one).
-func _shop_target() -> Hero:
-	if _side.has_hero(_shop_hero):
-		return _side.heroes[_shop_hero]
-	for index: int in _side.heroes.size():
+## The buyer: −1 = the builder, otherwise the index of a living hero (a dead one falls back to the builder).
+func _buyer_hero() -> Hero:
+	if _buyer >= 0 and not _side.has_hero(_buyer):
+		_buyer = -1
+	return _side.heroes[_buyer] if _buyer >= 0 else null
+
+
+func _buyer_name() -> String:
+	var hero: Hero = _buyer_hero()
+	return "Строитель" if hero == null else hero.data.display_name
+
+
+## Builder → living heroes in order → builder.
+func _next_buyer() -> void:
+	var start: int = _buyer + 1
+	_buyer = -1
+	for index: int in range(start, _side.heroes.size()):
 		if _side.has_hero(index):
-			_shop_hero = index
-			return _side.heroes[index]
-	return null
-
-
-func _next_shop_hero() -> void:
-	for step: int in range(1, _side.heroes.size() + 1):
-		var index: int = (_shop_hero + step) % _side.heroes.size()
-		if _side.has_hero(index):
-			_shop_hero = index
+			_buyer = index
 			break
 	_refresh()
 
 
-func _add_shop_item_button(item: LaneItemData) -> void:
-	_add_service_button(func() -> String: return "%s\n%dз, строителю" % [item.display_name, item.price],
-		func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
-		func() -> void: buy_item_pressed.emit(item),
-		"%s — %d золота\n%s\nПредмет получает только строитель (%d слотов), героям он не достаётся." % [item.display_name, item.price,
-			item.description, _side.rules.item_slots])
+## A short text right above the bottom panel (and the squad window), for a few seconds.
+func show_notice(text: String) -> void:
+	_notice_label.text = text
+	_notice_label.visible = true
+	_notice_left = NOTICE_TIME
 
 
 ## Hero: one button per ability to cast it (Q W E R; the 5th is passive) and one to learn it.
@@ -822,13 +859,15 @@ func _build_bank_buttons() -> void:
 			func() -> void: bank_pressed.emit(&"buy", kind), "Покупка дорогая")
 
 
-func _add_service_button(text: Callable, enabled: Callable, pressed: Callable, tooltip: String) -> void:
+## `dim` (optional): the button looks faded while it returns true (it stays clickable).
+func _add_service_button(text: Callable, enabled: Callable, pressed: Callable, tooltip: String,
+		dim: Callable = Callable()) -> void:
 	var button := _make_button(text.call())
 	button.add_theme_font_size_override("font_size", 11)
 	button.tooltip_text = tooltip
 	button.pressed.connect(pressed)
 	_service_grid.add_child(button)
-	_service_entries.append({"button": button, "text": text, "enabled": enabled})
+	_service_entries.append({"button": button, "text": text, "enabled": enabled, "dim": dim})
 
 
 func _build_choice_overlay() -> void:

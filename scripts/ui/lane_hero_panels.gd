@@ -73,6 +73,11 @@ func setup(side: LaneSide, icons: BuildIcons, bottom: Control) -> void:
 	show_squad([], null)
 
 
+## Height taken by the squad window above the bottom panel (0 when hidden).
+func get_squad_height() -> float:
+	return _squad_panel.size.y + 6.0 if _squad_panel.visible else 0.0
+
+
 func show_frame(rect: Rect2) -> void:
 	_frame.visible = rect.size != Vector2.ZERO
 	_frame.position = rect.position
