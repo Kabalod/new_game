@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Зелье невидимости"
+short_name = "Невидим."
+description = "15 секунд герой невидим и проходит сквозь свои отряды. Сквозь вражеские пройти нельзя. Атака или навык снимают невидимость."
+icon_color = Color(0.65, 0.5, 0.9, 1)
+cost = 150
+is_consumable = true
+charges = 1
+max_stack = 9
+invisible_time = 15.0

@@ -578,6 +578,24 @@ func buy_hero(index: int) -> String:
 	return ""
 
 
+## Buys a potion into the bag of hero `index` (alive). Error text or "".
+func buy_potion(item: ItemData, index: int) -> String:
+	if castle == null or castle.is_dead:
+		return "Замок разрушен"
+	if not has_hero(index):
+		return "Нет живого героя, которому купить"
+	var hero: Hero = heroes[index]
+	if not hero.can_add_item(item):
+		if item.max_stack > 1 and hero.items.has(item):
+			return "У героя уже %d — больше не помещается" % item.max_stack
+		return "Сумка героя полна"
+	if gold < item.cost:
+		return missing_text({&"gold": item.cost})
+	add_gold(-item.cost)
+	hero.add_item(item)
+	return ""
+
+
 ## Body in the side's color, nose and blade in the hero's own color.
 func paint_hero(unit: Hero, data: HeroData) -> void:
 	var body: MeshInstance3D = unit.get_node_or_null("Visual/Body") as MeshInstance3D

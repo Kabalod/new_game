@@ -101,6 +101,9 @@ func _ready() -> void:
 	hud.hero_card_pressed.connect(controller.focus_hero)
 	hud.squad_member_pressed.connect(controller.set_active_hero)
 	hud.hero_auto_pressed.connect(controller.toggle_hero_auto)
+	hud.buy_potion_pressed.connect(func(item: ItemData, hero_index: int) -> void:
+		_report(player.buy_potion(item, hero_index)))
+	hud.hero_item_pressed.connect(controller.use_hero_item)
 	hud.buy_hero_pressed.connect(func(index: int) -> void:
 		var problem: String = player.buy_hero(index)
 		_report(problem)

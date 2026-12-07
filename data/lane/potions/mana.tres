@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+display_name = "Зелье маны"
+short_name = "Мана"
+description = "Сразу восстанавливает 250 маны."
+icon_color = Color(0.3, 0.5, 1, 1)
+cost = 60
+is_consumable = true
+charges = 1
+max_stack = 9
+mana_amount = 250.0

@@ -15,6 +15,8 @@ var life_steal: float = 0.0
 var scale: float = 1.0
 ## Enemies can't see or target the unit.
 var invisible: bool = false
+## Takes no damage.
+var invulnerable: bool = false
 ## Removed when the unit attacks or casts.
 var breaks_on_attack: bool = false
 

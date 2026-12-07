@@ -39,6 +39,7 @@ func _process(delta: float) -> void:
 	_try_nuke()
 	_use_bank()
 	_buy_items()
+	_buy_potions()
 	if _try_buy_hero():
 		return
 	if _build_needed_economy():
@@ -141,6 +142,19 @@ func _try_buy_hero() -> bool:
 		if not _side.has_hero(index) and _side.gold >= _side.get_hero_price(index) + 50:
 			return _side.buy_hero(index).is_empty()
 	return false
+
+
+## Keeps a few healing potions (and one of each other kind) on its heroes when gold is spare.
+func _buy_potions() -> void:
+	for index: int in _side.heroes.size():
+		if not _side.has_hero(index):
+			continue
+		var hero: Hero = _side.heroes[index]
+		for potion: ItemData in _side.rules.potions:
+			var keep: int = 3 if potion.heal_amount > 0.0 else 1
+			if hero.count_item(potion) < keep and _side.gold >= potion.cost + 250:
+				_side.buy_potion(potion, index)
+				return
 
 
 ## Spare gold buys an item it doesn't have yet (wand first).

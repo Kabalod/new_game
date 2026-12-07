@@ -95,6 +95,8 @@ func is_finished() -> bool:
 ## Dead units drop out of avoidance (others walk through the corpse).
 func set_avoidance(enabled: bool) -> void:
 	_agent.avoidance_enabled = enabled and not _flying
+	if not enabled:
+		_has_safe_velocity = false  # no more avoidance answers: the last one is stale
 
 
 ## Moves along the path. The avoidance system (RVO) bends the velocity so units go around
@@ -121,7 +123,8 @@ func walk(delta: float) -> void:
 			_repath_block_left = REPATH_WHEN_BLOCKED_TIME
 			_agent.target_position = _agent.target_position  # same goal, new path from here
 	var before: Vector3 = _unit.global_position
-	var use_avoidance: bool = not _flying and _has_safe_velocity and blocked_time < UNSTICK_TIME
+	var use_avoidance: bool = not _flying and _agent.avoidance_enabled and _has_safe_velocity \
+		and blocked_time < UNSTICK_TIME
 	_unit.velocity = _safe_velocity if use_avoidance else wanted
 	_unit.move_and_slide()
 	# Blocked = moving much slower than wanted.

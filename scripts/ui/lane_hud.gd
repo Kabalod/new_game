@@ -23,6 +23,9 @@ signal buy_hero_pressed(index: int)
 signal hero_ability_pressed(index: int)
 signal hero_learn_pressed(index: int)
 signal hero_auto_pressed
+## A potion bought at the castle for hero `hero_index` / a slot of the active hero's bag clicked.
+signal buy_potion_pressed(item: ItemData, hero_index: int)
+signal hero_item_pressed(slot: int)
 ## A hero card (top left) / a portrait in the squad window was clicked.
 signal hero_card_pressed(index: int)
 signal squad_member_pressed(hero: Hero)
@@ -76,6 +79,11 @@ var _held_slot: int = -1
 const SLOT_SIZE: Vector2 = Vector2(62, 34)
 var _hero_panels: LaneHeroPanels
 var _auto_button: Button
+## The active hero's bag (6 slots), under its abilities.
+var _bag_row: HBoxContainer
+var _bag_buttons: Array[Button] = []
+## Castle shop: the hero potions are bought for (index in LaneSide.heroes).
+var _shop_hero: int = 0
 var _choice_overlay: Control
 var _choice_list: VBoxContainer
 var _end_overlay: Control
@@ -268,6 +276,7 @@ func _refresh_info() -> void:
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 		_auto_button.visible = false
+		_bag_row.visible = false
 		return
 	var building: LaneBuilding = _selected as LaneBuilding
 	if building != null:
@@ -301,6 +310,7 @@ func _refresh_info() -> void:
 		_sell_button.visible = false
 		var own_hero: bool = hero != null and _side.heroes.has(hero)
 		_auto_button.visible = own_hero
+		_refresh_bag(hero if own_hero else null)
 		if own_hero:
 			var brain: LaneHeroBrain = hero.get_node_or_null("LaneHeroBrain") as LaneHeroBrain
 			if brain != null:
@@ -359,6 +369,27 @@ func _mana_line(unit: Unit) -> String:
 	if pool == null:
 		return ""
 	return "Мана %d/%d (+%.1f/с)" % [roundi(pool.mana), roundi(pool.max_mana), pool.get_regen()]
+
+
+## The bag of the active hero: one button per slot ("Лечение ×3"), a click uses the potion.
+func _refresh_bag(hero: Hero) -> void:
+	_bag_row.visible = hero != null
+	if hero == null:
+		return
+	for slot: int in _bag_buttons.size():
+		var button: Button = _bag_buttons[slot]
+		var item: ItemData = hero.items[slot] if slot < hero.items.size() else null
+		if item == null:
+			button.text = "—"
+			button.tooltip_text = "Пустой слот сумки. Зелья покупаются в замке."
+			button.disabled = true
+			button.remove_theme_color_override("font_color")
+			continue
+		var charges: int = hero.item_charges[slot]
+		button.text = "%s ×%d" % [item.short_name, charges] if item.is_consumable else item.short_name
+		button.add_theme_color_override("font_color", item.icon_color.lightened(0.35))
+		button.tooltip_text = "%s\n%s\nЩелчок — выпить." % [item.get_tooltip(), "Осталось: %d" % charges]
+		button.disabled = not item.is_consumable
 
 
 func _hero_info(hero: Hero) -> String:
@@ -576,6 +607,18 @@ func _build_bottom() -> void:
 	_service_grid.add_theme_constant_override("h_separation", 4)
 	_service_grid.add_theme_constant_override("v_separation", 4)
 	info_column.add_child(_service_grid)
+	_bag_row = HBoxContainer.new()
+	_bag_row.add_theme_constant_override("separation", 3)
+	_bag_row.visible = false
+	info_column.add_child(_bag_row)
+	for slot: int in Hero.INVENTORY_SIZE:
+		var bag_button := _make_button("")
+		bag_button.add_theme_font_size_override("font_size", 10)
+		bag_button.custom_minimum_size = SLOT_SIZE
+		bag_button.clip_text = true
+		bag_button.pressed.connect(func() -> void: hero_item_pressed.emit(slot))
+		_bag_row.add_child(bag_button)
+		_bag_buttons.append(bag_button)
 
 
 # --- Forge and bank -------------------------------------------------------------
@@ -666,11 +709,55 @@ func _build_shop_buttons() -> void:
 				data.display_name, ", ".join(data.abilities.map(func(a: AbilityData) -> String: return a.display_name)),
 				data.max_level, _side.rules.hero_price_per_level])
 	for item: LaneItemData in _side.rules.items:
-		_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
-			func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
-			func() -> void: buy_item_pressed.emit(item),
-			"%s — %d золота\n%s\nПредмет получает строитель (%d слотов)." % [item.display_name, item.price,
-				item.description, _side.rules.item_slots])
+		_add_shop_item_button(item)
+	if _side.rules.potions.is_empty():
+		return
+	_add_service_button(
+		func() -> String:
+			var hero: Hero = _shop_target()
+			return "Зелья для:\n%s ▸" % (hero.data.display_name if hero != null else "нет героя"),
+		func() -> bool: return _side.get_alive_heroes().size() > 1,
+		func() -> void: _next_shop_hero(),
+		"Какому герою покупать зелья. Щелчок — следующий живой герой.")
+	for potion: ItemData in _side.rules.potions:
+		_add_service_button(
+			func() -> String:
+				var hero: Hero = _shop_target()
+				var have: int = hero.count_item(potion) if hero != null else 0
+				return "%s\n%dз (есть %d/%d)" % [potion.display_name, potion.cost, have, potion.max_stack],
+			func() -> bool:
+				var hero: Hero = _shop_target()
+				return hero != null and hero.can_add_item(potion) and _side.gold >= potion.cost,
+			func() -> void: buy_potion_pressed.emit(potion, _side.heroes.find(_shop_target())),
+			potion.get_tooltip() + "\nЗелье попадает в сумку героя, выбранного кнопкой «Зелья для»; пьётся щелчком по нему в сумке.")
+
+
+## The living hero potions go to (the chosen one, or the first living one).
+func _shop_target() -> Hero:
+	if _side.has_hero(_shop_hero):
+		return _side.heroes[_shop_hero]
+	for index: int in _side.heroes.size():
+		if _side.has_hero(index):
+			_shop_hero = index
+			return _side.heroes[index]
+	return null
+
+
+func _next_shop_hero() -> void:
+	for step: int in range(1, _side.heroes.size() + 1):
+		var index: int = (_shop_hero + step) % _side.heroes.size()
+		if _side.has_hero(index):
+			_shop_hero = index
+			break
+	_refresh()
+
+
+func _add_shop_item_button(item: LaneItemData) -> void:
+	_add_service_button(func() -> String: return "%s\n%dз" % [item.display_name, item.price],
+		func() -> bool: return _side.gold >= item.price and _side.get_free_slot() >= 0,
+		func() -> void: buy_item_pressed.emit(item),
+		"%s — %d золота\n%s\nПредмет получает строитель (%d слотов)." % [item.display_name, item.price,
+			item.description, _side.rules.item_slots])
 
 
 ## Hero: one button per ability to cast it (Q W E R; the 5th is passive) and one to learn it.

@@ -36,6 +36,8 @@ extends Resource
 @export_range(1.0, 100.0, 0.5) var hero_xp_radius: float = 15.0
 ## …this much per point of the dead one's maximum health.
 @export_range(0.0, 5.0, 0.01) var hero_xp_per_health: float = 0.25
+## Potions sold at the castle; they go into a hero's bag (stacks of ItemData.max_stack).
+@export var potions: Array[ItemData] = []
 
 @export_group("Items")
 ## Sold at the castle; the builder carries them.

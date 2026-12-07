@@ -477,6 +477,12 @@ func cast_hero_ability(index: int) -> void:
 	hero.cast_ability(index)
 
 
+## Drinks the potion in `slot` of the active hero's bag.
+func use_hero_item(slot: int) -> void:
+	if _hero_selected() and not (selected as Hero).use_item(slot):
+		message.emit("Этот предмет нельзя использовать")
+
+
 func learn_hero_ability(index: int) -> void:
 	if _hero_selected() and not (selected as Hero).learn_ability(index):
 		message.emit("Нельзя изучить: нет очков навыков или нужен уровень героя выше")

@@ -92,6 +92,7 @@ func _think() -> void:
 	_learn_abilities()
 	var health_share: float = _hero.health / _hero.get_max_health()
 	var foes: int = _count_foes(_hero.global_position, FIGHT_RADIUS)
+	_drink_potions(health_share, foes)
 	if retreating:
 		if health_share >= RETURN_HEALTH:
 			retreating = false
@@ -101,6 +102,7 @@ func _think() -> void:
 			return
 	if health_share < RETREAT_HEALTH and not _way_home_blocked():
 		retreating = true
+		_drink_potions(health_share, _count_foes(_hero.global_position, FIGHT_RADIUS))
 		_cast_where(func(ability: AbilityData) -> bool:
 			return ability.effect is InvisibilityEffect or ability.effect is HasteEffect)
 		_go_home()
@@ -111,6 +113,30 @@ func _think() -> void:
 	if _hero.current_order == Unit.Order.STOP and _hero.get_attack_target() == null \
 			and side.enemy != null and side.enemy.castle != null:
 		_hero.order_attack_move(side.enemy.castle.global_position)
+
+
+## Healing when hurt (or wanting mana) in a fight, invulnerability when about to die with the way
+## home blocked, invisibility to slip home.
+func _drink_potions(health_share: float, foes: int) -> void:
+	if _hero.has_buff(&"potion_invulnerable"):
+		return
+	var max_mana: float = _hero.get_max_mana()
+	for slot: int in _hero.items.size():
+		var item: ItemData = _hero.items[slot]
+		if item == null or not item.is_consumable:
+			continue
+		var wanted: bool = false
+		if item.heal_amount > 0.0:
+			wanted = health_share < 0.45 and _hero.get_max_health() - _hero.health >= item.heal_amount * 0.6
+		elif item.mana_amount > 0.0:
+			wanted = foes > 0 and max_mana > 0.0 and _hero.mana < max_mana * 0.25
+		elif item.invulnerable_time > 0.0:
+			wanted = foes > 0 and health_share < 0.2 and (_way_home_blocked() or foes >= 3)
+		elif item.invisible_time > 0.0:
+			wanted = retreating and foes > 0 and not _hero.is_invisible()
+		if wanted:
+			_hero.use_item(slot)
+			return
 
 
 func _go_home() -> void:

@@ -30,6 +30,13 @@ extends Resource
 @export var charges: int = 1
 @export var heal_amount: float = 0.0
 @export var mana_amount: float = 0.0
+## More than 1: bought again, it adds a charge to the same slot, up to this many.
+@export_range(1, 99) var max_stack: int = 1
+## Seconds of no damage at all.
+@export_range(0.0, 120.0, 0.5) var invulnerable_time: float = 0.0
+## Seconds of invisibility (enemies lose the hero; an attack or a cast ends it). The hero also
+## walks through its own troops meanwhile; enemies still block the way.
+@export_range(0.0, 120.0, 0.5) var invisible_time: float = 0.0
 
 
 ## Lines like "+6 к силе" for the tooltip.
@@ -49,6 +56,9 @@ func describe_bonuses() -> String:
 	if is_consumable:
 		if heal_amount > 0.0: lines.append("Использовать: +%d здоровья" % roundi(heal_amount))
 		if mana_amount > 0.0: lines.append("Использовать: +%d маны" % roundi(mana_amount))
+		if invulnerable_time > 0.0: lines.append("Использовать: неуязвимость на %d с" % roundi(invulnerable_time))
+		if invisible_time > 0.0: lines.append("Использовать: невидимость на %d с, проход сквозь своих" % roundi(invisible_time))
+		if max_stack > 1: lines.append("В сумке до %d штук" % max_stack)
 		if charges > 1: lines.append("Зарядов: %d" % charges)
 	return "\n".join(lines)
 

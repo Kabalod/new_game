@@ -221,7 +221,7 @@ func _finish_order() -> void:
 ## Lowers health; at zero the unit dies (emits `died`, and `killed_unit` on the source).
 ## Armor lowers the damage unless `ignore_armor` (spells).
 func take_damage(amount: float, source: Unit = null, ignore_armor: bool = false) -> void:
-	if is_dead or amount <= 0.0 or invulnerable:
+	if is_dead or amount <= 0.0 or is_invulnerable():
 		return
 	if not ignore_armor:
 		amount *= get_damage_multiplier()
@@ -325,6 +325,21 @@ func has_buff(id: StringName) -> bool:
 
 func get_buff_time_left(id: StringName) -> float:
 	return _buffs[id].time_left if _buffs.has(id) else 0.0
+
+
+func is_invulnerable() -> bool:
+	if invulnerable:
+		return true
+	for buff: UnitBuff in _buffs.values():
+		if buff.invulnerable:
+			return true
+	return false
+
+
+## Avoidance (RVO) on or off for a living unit (GhostWalk turns it off to walk through allies).
+func set_avoidance_enabled(enabled: bool) -> void:
+	if not is_dead:
+		_mover.set_avoidance(enabled)
 
 
 func is_invisible() -> bool:

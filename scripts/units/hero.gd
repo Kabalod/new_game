@@ -131,11 +131,31 @@ func has_free_item_slot() -> bool:
 	return items.has(null)
 
 
+## A stacking item (max_stack > 1) goes onto its stack while it isn't full; others need a free slot.
+func can_add_item(item: ItemData) -> bool:
+	if item.max_stack > 1 and items.has(item):
+		return item_charges[items.find(item)] + item.charges <= item.max_stack
+	return has_free_item_slot()
+
+
+## How many of `item` the hero carries (charges of a stack, or 1 per slot).
+func count_item(item: ItemData) -> int:
+	var total: int = 0
+	for slot: int in items.size():
+		if items[slot] == item:
+			total += maxi(1, item_charges[slot])
+	return total
+
+
 ## Puts the item into the first free slot; returns false if the inventory is full.
 func add_item(item: ItemData) -> bool:
-	var slot: int = items.find(null)
-	if slot == -1:
+	if not can_add_item(item):
 		return false
+	if item.max_stack > 1 and items.has(item):
+		var stack: int = items.find(item)
+		_change_items(func() -> void: item_charges[stack] += item.charges)
+		return true
+	var slot: int = items.find(null)
 	_change_items(func() -> void:
 		items[slot] = item
 		item_charges[slot] = item.charges if item.is_consumable else 0)
@@ -151,6 +171,17 @@ func use_item(slot: int) -> bool:
 		return false
 	heal(item.heal_amount)
 	_set_mana(mana + item.mana_amount)
+	if item.invulnerable_time > 0.0:
+		var shield := UnitBuff.new(&"potion_invulnerable", item.invulnerable_time)
+		shield.invulnerable = true
+		add_buff(shield)
+		InvulnerableShell.show_on(self, item.invulnerable_time)
+	if item.invisible_time > 0.0:
+		var cloak := UnitBuff.new(GhostWalk.BUFF_ID, item.invisible_time)
+		cloak.invisible = true
+		cloak.breaks_on_attack = true
+		add_buff(cloak)
+		GhostWalk.start(self)
 	_change_items(func() -> void:
 		item_charges[slot] -= 1
 		if item_charges[slot] <= 0:
@@ -266,6 +297,10 @@ func restore_progress(saved: Dictionary) -> void:
 	var levels: Array = saved.ability_levels
 	for i: int in mini(levels.size(), ability_levels.size()):
 		ability_levels[i] = int(levels[i])
+	if saved.has("items"):
+		items.assign(saved.items)
+		item_charges.assign(saved.item_charges)
+		inventory_changed.emit()
 	health = get_max_health()
 	health_changed.emit(health, get_max_health())
 	_set_mana(get_max_mana(), true)
@@ -276,7 +311,7 @@ func restore_progress(saved: Dictionary) -> void:
 
 func save_progress() -> Dictionary:
 	return {"level": level, "experience": experience, "skill_points": skill_points,
-		"ability_levels": ability_levels.duplicate()}
+		"ability_levels": ability_levels.duplicate(), "items": items.duplicate(), "item_charges": item_charges.duplicate()}
 
 
 ## Why the ability can't be cast now ("" = it can).
