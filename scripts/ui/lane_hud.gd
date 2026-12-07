@@ -127,6 +127,7 @@ func _ready() -> void:
 	add_child(_hero_panels)
 	_hero_panels.hero_card_pressed.connect(func(index: int) -> void: hero_card_pressed.emit(index))
 	_hero_panels.squad_member_pressed.connect(func(hero: Hero) -> void: squad_member_pressed.emit(hero))
+	_hero_panels.squad_builder_pressed.connect(func() -> void: select_builder_pressed.emit())
 	_notice_label = Label.new()
 	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,8 +185,8 @@ func set_player_side(side: LaneSide) -> void:
 
 
 ## The selected heroes (LaneController.squad_changed): the squad window and the active hero.
-func show_squad(squad: Array[Hero], active: Hero) -> void:
-	_hero_panels.show_squad(squad, active)
+func show_squad(squad: Array[Hero], active: Hero, with_builder: bool = false) -> void:
+	_hero_panels.show_squad(squad, active, with_builder)
 
 
 ## The selection frame being dragged (zero size = none).

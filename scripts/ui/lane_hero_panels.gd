@@ -9,6 +9,8 @@ extends Control
 
 signal hero_card_pressed(index: int)
 signal squad_member_pressed(hero: Hero)
+## The builder's portrait in the squad window: select only the builder.
+signal squad_builder_pressed
 
 const CARD_SIZE: Vector2 = Vector2(210, 58)
 const PORTRAIT: float = 50.0
@@ -72,7 +74,7 @@ func setup(side: LaneSide, icons: BuildIcons, bottom: Control) -> void:
 	for index: int in side.rules.heroes.size():
 		_portraits.append(icons.make_hero_icon(side, index))
 		_cards.append(_make_card(index))
-	show_squad([], null)
+	show_squad([], null, false)
 
 
 ## Height taken by the squad window above the bottom panel (0 when hidden or docked).
@@ -96,12 +98,12 @@ func show_frame(rect: Rect2) -> void:
 	_frame.size = rect.size
 
 
-func show_squad(squad: Array[Hero], active: Hero) -> void:
+func show_squad(squad: Array[Hero], active: Hero, with_builder: bool = false) -> void:
 	_squad = squad.duplicate()
 	_active = active
 	for child: Node in _squad_row.get_children():
 		child.queue_free()
-	_squad_panel.visible = squad.size() > 1
+	_squad_panel.visible = squad.size() + (1 if with_builder else 0) > 1
 	for hero: Hero in squad:
 		var index: int = _side.heroes.find(hero)
 		var button := Button.new()
@@ -122,6 +124,16 @@ func show_squad(squad: Array[Hero], active: Hero) -> void:
 			button.modulate = Color(0.8, 0.8, 0.8)
 		button.pressed.connect(func() -> void: squad_member_pressed.emit(hero))
 		_squad_row.add_child(button)
+	if with_builder:
+		var builder_button := Button.new()
+		builder_button.text = "Строи-\nтель"
+		builder_button.add_theme_font_size_override("font_size", 11)
+		builder_button.custom_minimum_size = Vector2.ONE * SQUAD_SIZE
+		builder_button.focus_mode = Control.FOCUS_NONE
+		builder_button.modulate = Color(0.8, 0.8, 0.8)
+		builder_button.tooltip_text = "Строитель (идёт вместе с отрядом по ПКМ). Щелчок — выбрать только его."
+		builder_button.pressed.connect(func() -> void: squad_builder_pressed.emit())
+		_squad_row.add_child(builder_button)
 	_squad_panel.reset_size()
 
 

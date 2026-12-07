@@ -21,7 +21,8 @@ signal group_changed(group: Array[LaneBuilding])
 ## A short text for the player ("Не хватает золота").
 signal message(text: String)
 ## The selected heroes and the active one (its abilities are shown and cast) changed.
-signal squad_changed(squad: Array[Hero], active: Hero)
+## with_builder: the builder was framed together with the heroes (it walks with them on RMB).
+signal squad_changed(squad: Array[Hero], active: Hero, with_builder: bool)
 ## The camera should look at this point.
 signal focus_requested(point: Vector3)
 ## The selection frame being dragged (a zero size = none), in screen pixels.
@@ -67,6 +68,8 @@ const HERO_SELECT_ACTIONS: Array[StringName] = [&"select_hero", &"select_hero_2"
 
 var _press_position: Vector2 = Vector2.ZERO
 var _pressing: bool = false
+## The builder is in the framed group (with `squad`).
+var squad_builder: bool = false
 var _dragging: bool = false
 var _ghost: MeshInstance3D
 var _ghost_material: StandardMaterial3D
@@ -236,23 +239,26 @@ func select(unit: Unit) -> void:
 		return
 	_set_squad_highlight(false)
 	squad.clear()
+	squad_builder = false
 	_select_one(unit)
-	squad_changed.emit(squad, null)
+	squad_changed.emit(squad, null, false)
 
 
 ## Selects several heroes at once; `active` (one of them) shows its abilities.
-func set_squad(heroes: Array[Hero], active: Hero) -> void:
+func set_squad(heroes: Array[Hero], active: Hero, with_builder: bool = false) -> void:
 	_set_squad_highlight(false)
 	squad.assign(heroes.filter(func(h: Hero) -> bool: return is_instance_valid(h) and not h.is_dead))
 	if squad.is_empty():
-		_select_one(null)
-		squad_changed.emit(squad, null)
+		squad_builder = false
+		_select_one(side.builder if with_builder and side != null else null)
+		squad_changed.emit(squad, null, false)
 		return
+	squad_builder = with_builder and side != null and side.builder != null
 	if not squad.has(active):
 		active = squad[0]
 	_select_one(active)
 	_set_squad_highlight(true)
-	squad_changed.emit(squad, active)
+	squad_changed.emit(squad, active, squad_builder)
 
 
 ## Another hero of the squad becomes the active one.
@@ -261,7 +267,7 @@ func set_active_hero(hero: Hero) -> void:
 		return
 	_select_one(hero)
 	_set_squad_highlight(true)
-	squad_changed.emit(squad, hero)
+	squad_changed.emit(squad, hero, squad_builder)
 
 
 ## B and the "Строитель" button: selects the builder (only he opens the build menus).
@@ -295,6 +301,8 @@ func _set_squad_highlight(value: bool) -> void:
 	for hero: Hero in squad:
 		if is_instance_valid(hero) and hero != selected:
 			hero.set_highlighted(value)
+	if squad_builder and side != null and side.builder != null and side.builder != selected:
+		side.builder.set_highlighted(value)
 
 
 func _select_one(unit: Unit) -> void:
@@ -322,10 +330,14 @@ func _on_selected_died() -> void:
 	if rest.is_empty():
 		select(null)
 	else:
-		set_squad(rest, rest[0])
+		set_squad(rest, rest[0], squad_builder)
 
 
 func _input(event: InputEvent) -> void:
+	# The frame is followed before the GUI: the mouse may be let go over the bottom panel.
+	if _pressing and (event is InputEventMouseMotion or event is InputEventMouseButton):
+		_handle_frame(event)
+		return
 	# Before the GUI and before Esc-to-menu: Esc and RMB only cancel placing.
 	if not is_placing():
 		return
@@ -379,8 +391,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		_order_builder(order_click.position)
 		get_viewport().set_input_as_handled()
 		return
-	if _handle_frame(event):
-		return
 	var click: InputEventMouseButton = event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
 		return
@@ -426,17 +436,22 @@ func _handle_frame(event: InputEvent) -> bool:
 	return true
 
 
-## Heroes of the player inside the frame become the squad.
+## The player's heroes and builder inside the frame become the selected group.
 func _select_in_frame(frame: Rect2) -> void:
 	var found: Array[Hero] = []
 	for hero: Hero in side.get_alive_heroes():
-		var aim: Vector3 = hero.global_position + Vector3(0.0, 1.0, 0.0)
-		if not camera.is_position_behind(aim) and frame.has_point(camera.unproject_position(aim)):
+		if _in_frame(hero, frame):
 			found.append(hero)
+	var builder_in: bool = side.builder != null and _in_frame(side.builder, frame)
 	if found.is_empty():
-		select(null)
+		select(side.builder if builder_in else null)
 	else:
-		set_squad(found, found[0])
+		set_squad(found, found[0], builder_in)
+
+
+func _in_frame(unit: Unit, frame: Rect2) -> bool:
+	var aim: Vector3 = unit.global_position + Vector3(0.0, 1.0, 0.0)
+	return not camera.is_position_behind(aim) and frame.has_point(camera.unproject_position(aim))
 
 
 func _click_select(at: Vector2, shift: bool) -> void:
@@ -448,7 +463,10 @@ func _click_select(at: Vector2, shift: bool) -> void:
 			heroes.erase(hero)
 		else:
 			heroes.append(hero)
-		set_squad(heroes, selected as Hero if heroes.has(selected) else hero)
+		set_squad(heroes, selected as Hero if heroes.has(selected) else hero, squad_builder)
+		return
+	if shift and unit != null and unit == side.builder and not squad.is_empty():
+		set_squad(squad.duplicate(), selected as Hero, not squad_builder)
 		return
 	var point: Variant = _ground_point(at)
 	var chest: ItemChest = null if unit != null or point == null else ItemChest.find_near(get_tree(), point)
@@ -563,6 +581,12 @@ func _order_squad(screen_position: Vector2) -> void:
 	if unit != null and unit.team != side.team and unit.is_invulnerable():
 		notice.emit("Цель неуязвима")
 		return
+	if squad_builder and side.builder != null:
+		var brain: LaneBuilder = side.builder.get_node_or_null("LaneBuilder") as LaneBuilder
+		if brain != null and unit != null and unit == side.castle:
+			brain.order_move(shop_point(side.builder))
+		elif brain != null and point != null:
+			brain.order_move(point)
 	if unit != null and unit == side.castle:
 		var buyer: Hero = selected as Hero if selected is Hero else null
 		if buyer != null:
