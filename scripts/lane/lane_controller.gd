@@ -13,8 +13,8 @@ signal selection_changed(selected: Unit)
 signal message(text: String)
 
 const RAY_LENGTH: float = 500.0
-## Units and buildings are on physics layer 3 (value 4).
-const UNIT_MASK: int = 4
+## Units and buildings are on physics layer 3 (value 4), flying units on layer 4 (value 8).
+const UNIT_MASK: int = 4 | Unit.AIR_LAYER
 const GHOST_OK_COLOR: Color = Color(0.3, 1.0, 0.4, 0.45)
 const GHOST_BAD_COLOR: Color = Color(1.0, 0.25, 0.2, 0.45)
 ## Actions that start building the 1st, 2nd, 3rd… building of the faction.

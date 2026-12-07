@@ -19,6 +19,7 @@
 [ext_resource type="Resource" path="res://data/lane/units/raider.tres" id="17_72251"]
 [ext_resource type="PackedScene" path="res://scenes/units/enemy_runner.tscn" id="18_cx2mm"]
 [ext_resource type="Script" path="res://scripts/lane/faction_data.gd" id="19_yqvmk"]
+[ext_resource type="Resource" path="res://data/lane/units/wyvern_rider.tres" id="20_wyvr"]
 
 [sub_resource type="Resource" id="Resource_qqeq8"]
 script = ExtResource("2_juxfb")
@@ -223,10 +224,68 @@ unit_data = ExtResource("17_72251")
 units_per_wave = 2
 height = 4.0
 
+[sub_resource type="Resource" id="Resource_lair_stats"]
+script = ExtResource("2_juxfb")
+display_name = "Логово виверн"
+max_health = 650.0
+body_radius = 1.4
+armor = 2.0
+gold_reward = 25
+move_speed = 0.5
+attack_damage = 0.0
+acquire_range = 0.0
+
+[sub_resource type="Resource" id="Resource_lair_skill1"]
+script = ExtResource("7_tbtb8")
+life_steal = 0.25
+display_name = "Ядовитое жало"
+
+[sub_resource type="Resource" id="Resource_lair_up1"]
+script = ExtResource("5_17qnt")
+cost = 150
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_lair_skill1")
+
+[sub_resource type="Resource" id="Resource_lair_skill2"]
+script = ExtResource("6_cv74b")
+bonus_damage = 6.0
+display_name = "Свирепость"
+
+[sub_resource type="Resource" id="Resource_lair_up2"]
+script = ExtResource("5_17qnt")
+cost = 220
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_lair_skill2")
+
+[sub_resource type="Resource" id="Resource_lair_skill3"]
+script = ExtResource("7_tbtb8")
+crit_chance = 0.25
+display_name = "Удар с высоты"
+
+[sub_resource type="Resource" id="Resource_lair_up3"]
+script = ExtResource("5_17qnt")
+cost = 310
+health_bonus = 0.15
+damage_bonus = 0.15
+skill = SubResource("Resource_lair_skill3")
+
+[sub_resource type="Resource" id="Resource_lair"]
+script = ExtResource("1_n6qhq")
+display_name = "Логово виверн"
+description = "Наездники на вивернах: летают над лесом, бьют и землю, и воздух. Достать их могут только стрелки."
+cost = 230
+gold_per_wave = 12
+stats = SubResource("Resource_lair_stats")
+unit_scene = ExtResource("11_4b3m2")
+unit_data = ExtResource("20_wyvr")
+upgrades = Array[ExtResource("5_17qnt")]([SubResource("Resource_lair_up1"), SubResource("Resource_lair_up2"), SubResource("Resource_lair_up3")])
+
 [resource]
 script = ExtResource("19_yqvmk")
 display_name = "Орда"
 description = "Быстрые налётчики, могучие огры и шаманы. Мощный, но дорогой натиск."
 color = Color(0.5, 0.75, 0.3, 1)
 castle = SubResource("Resource_6128l")
-buildings = Array[ExtResource("1_n6qhq")]([SubResource("Resource_bvy3t"), SubResource("Resource_6ard7"), SubResource("Resource_oxxpi")])
+buildings = Array[ExtResource("1_n6qhq")]([SubResource("Resource_bvy3t"), SubResource("Resource_6ard7"), SubResource("Resource_oxxpi"), SubResource("Resource_lair")])

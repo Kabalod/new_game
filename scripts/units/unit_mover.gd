@@ -2,6 +2,7 @@ class_name UnitMover
 extends RefCounted
 ## Movement of one unit in a crowd. Owned by Unit (not a node).
 ## Walks the navigation path and steers around other units with RVO avoidance.
+## Flying units fly straight to the point (over the forest) without the path and avoidance.
 ## Gets unstuck at walls and picks free spots around a melee target.
 ## Bodies also collide, so units can never overlap.
 
@@ -30,6 +31,7 @@ var has_slot: bool = false
 
 var _unit: Unit
 var _agent: NavigationAgent3D
+var _flying: bool = false
 ## Set by walk() every frame; false = the unit stands still this frame.
 var _wants_move: bool = false
 ## Last velocity from the avoidance system. It answers only when the wanted velocity
@@ -49,7 +51,8 @@ func _init(unit: Unit, agent: NavigationAgent3D) -> void:
 	_agent.neighbor_distance = 6.0
 	_agent.max_neighbors = 12
 	_agent.time_horizon_agents = 0.8
-	_agent.avoidance_enabled = true
+	_flying = unit.is_flying()
+	_agent.avoidance_enabled = not _flying
 	_agent.velocity_computed.connect(_on_velocity_computed)
 
 
@@ -84,20 +87,22 @@ func get_target() -> Vector3:
 
 
 func is_finished() -> bool:
+	if _flying:
+		return flat_distance(_unit.global_position, _agent.target_position) <= _agent.target_desired_distance
 	return _agent.is_navigation_finished()
 
 
 ## Dead units drop out of avoidance (others walk through the corpse).
 func set_avoidance(enabled: bool) -> void:
-	_agent.avoidance_enabled = enabled
+	_agent.avoidance_enabled = enabled and not _flying
 
 
 ## Moves along the path. The avoidance system (RVO) bends the velocity so units go around
 ## each other.
 func walk(delta: float) -> void:
-	var next_point: Vector3 = _agent.get_next_path_position()
-	if _agent.is_navigation_finished():
-		next_point = _agent.target_position  # last little step: straight to the point
+	var next_point: Vector3 = _agent.target_position
+	if not _flying and not _agent.is_navigation_finished():
+		next_point = _agent.get_next_path_position()
 	var direction: Vector3 = _unit.flat_direction_to(next_point)
 	if direction == Vector3.ZERO:
 		return
@@ -116,7 +121,7 @@ func walk(delta: float) -> void:
 			_repath_block_left = REPATH_WHEN_BLOCKED_TIME
 			_agent.target_position = _agent.target_position  # same goal, new path from here
 	var before: Vector3 = _unit.global_position
-	var use_avoidance: bool = _has_safe_velocity and blocked_time < UNSTICK_TIME
+	var use_avoidance: bool = not _flying and _has_safe_velocity and blocked_time < UNSTICK_TIME
 	_unit.velocity = _safe_velocity if use_avoidance else wanted
 	_unit.move_and_slide()
 	# Blocked = moving much slower than wanted.

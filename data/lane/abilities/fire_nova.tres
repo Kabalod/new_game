@@ -8,6 +8,7 @@
 script = ExtResource("1_0ovae")
 damage = PackedFloat32Array(70)
 radius = 3.5
+hits_air = true
 wave_scene = ExtResource("2_qmp30")
 
 [resource]

@@ -25,7 +25,8 @@ func _process(_delta: float) -> void:
 		visible = false
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
-	var point: Vector3 = _unit.global_position + Vector3(0.0, height * _unit.get_visual_scale(), 0.0)
+	var point: Vector3 = _unit.global_position \
+		+ Vector3(0.0, height * _unit.get_visual_scale() + _unit.get_flying_offset(), 0.0)
 	if camera == null or camera.is_position_behind(point):
 		visible = false
 		return

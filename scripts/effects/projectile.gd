@@ -3,8 +3,6 @@ extends Node3D
 ## Flies to a unit and deals damage on arrival (ranged attacks).
 ## If the target disappears on the way, the projectile flies to its last position and vanishes.
 
-## Height above the unit's feet the projectile aims at.
-const AIM_HEIGHT: float = 1.0
 const HIT_DISTANCE: float = 0.3
 
 var _source: Unit
@@ -22,14 +20,14 @@ func launch(source: Unit, target: Unit, damage: float, speed: float, ignore_armo
 	_target = target
 	_damage = damage
 	_speed = speed
-	global_position = source.global_position + Vector3(0.0, AIM_HEIGHT * source.get_visual_scale(), 0.0)
-	_last_target_point = target.global_position + Vector3(0.0, AIM_HEIGHT, 0.0)
+	global_position = source.get_aim_point()
+	_last_target_point = target.get_aim_point()
 
 
 func _physics_process(delta: float) -> void:
 	var target_alive: bool = _target != null and is_instance_valid(_target) and not _target.is_dead
 	if target_alive:
-		_last_target_point = _target.global_position + Vector3(0.0, AIM_HEIGHT, 0.0)
+		_last_target_point = _target.get_aim_point()
 	var to_target: Vector3 = _last_target_point - global_position
 	var step: float = _speed * delta
 	if to_target.length() <= maxf(step, HIT_DISTANCE):

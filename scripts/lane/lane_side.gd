@@ -17,6 +17,10 @@ const SPAWN_ATTEMPTS: int = 20
 const SPAWN_GAP: float = 1.2
 ## Two buildings must stand at least this far apart (wall to wall), so troops fit between them.
 const BUILDING_GAP: float = 1.0
+## Physics layer 2 (value 2): obstacles such as the forest. Troops never appear inside them.
+const OBSTACLE_MASK: int = 2
+## Height of the body check for obstacles above the ground, meters.
+const OBSTACLE_CHECK_HEIGHT: float = 1.0
 
 var team: Unit.Team = Unit.Team.PLAYER
 var faction: FactionData
@@ -131,7 +135,7 @@ func check_build(building: BuildingData, point: Vector3, check_gold: bool = true
 	var radius: float = building.stats.body_radius
 	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
 		var unit: Unit = node as Unit
-		if unit == null or unit.is_dead:
+		if unit == null or unit.is_dead or unit.is_flying():
 			continue
 		var flat := Vector2(unit.global_position.x - point.x, unit.global_position.z - point.z)
 		var gap: float = BUILDING_GAP if unit is LaneBuilding else 0.1
@@ -267,6 +271,8 @@ func _find_spawn_spot(center: Vector3, radius: float) -> Vector3:
 
 
 func _is_spot_free(spot: Vector3, radius: float) -> bool:
+	if _touches_obstacle(spot, radius):
+		return false
 	for node: Node in get_tree().get_nodes_in_group(Unit.GROUP):
 		var unit: Unit = node as Unit
 		if unit == null or unit.is_dead:
@@ -275,3 +281,15 @@ func _is_spot_free(spot: Vector3, radius: float) -> bool:
 		if flat.length() < unit.data.body_radius + radius + 0.05:
 			return false
 	return true
+
+
+## True if a body of `radius` at `spot` would stand in an obstacle (the forest).
+func _touches_obstacle(spot: Vector3, radius: float) -> bool:
+	var sphere := SphereShape3D.new()
+	sphere.radius = radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform = Transform3D(Basis.IDENTITY, spot + Vector3(0.0, OBSTACLE_CHECK_HEIGHT, 0.0))
+	query.collision_mask = OBSTACLE_MASK
+	var space: PhysicsDirectSpaceState3D = _units_root.get_world_3d().direct_space_state
+	return not space.intersect_shape(query, 1).is_empty()

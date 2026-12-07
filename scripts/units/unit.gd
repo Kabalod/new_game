@@ -36,6 +36,10 @@ const ATTACK_MOVE_SCAN_TIME: float = 0.25
 const MAX_QUEUED_ORDERS: int = 12
 ## Attack-move gives up a chase when the enemy gets this much farther than acquire range.
 const ATTACK_MOVE_GIVE_UP_EXTRA: float = 4.0
+## Height above the unit's feet (or above its flying body) that projectiles aim at.
+const AIM_HEIGHT: float = 1.0
+## Flying units are on physics layer 4 (value 8): they bump only into each other.
+const AIR_LAYER: int = 8
 
 
 ## One order waiting in the queue.
@@ -98,6 +102,8 @@ var _look: UnitLook
 
 func _ready() -> void:
 	assert(data != null, "Unit '%s' has no UnitData assigned" % name)
+	if is_flying():
+		_lift_into_air()
 	_alive_collision_layer = collision_layer
 	add_to_group(GROUP)
 	_mover = UnitMover.new(self, $NavigationAgent3D as NavigationAgent3D)
@@ -351,6 +357,25 @@ func is_hostile_to(other: Unit) -> bool:
 	return other.team != team
 
 
+func is_flying() -> bool:
+	return data.is_flying
+
+
+## How high the body is above the feet: the flying height, or 0 on the ground.
+func get_flying_offset() -> float:
+	return data.flying_height if data.is_flying else 0.0
+
+
+## The point projectiles fly to (and start from).
+func get_aim_point() -> Vector3:
+	return global_position + Vector3(0.0, get_flying_offset() + AIM_HEIGHT * get_visual_scale(), 0.0)
+
+
+## Flying units can be hit only by ranged units that hit air.
+func can_target(other: Unit) -> bool:
+	return not other.is_flying() or (is_ranged() and data.hits_air)
+
+
 ## Distance between the edges of the two bodies (0 when they touch).
 func edge_distance_to(other: Unit) -> float:
 	var flat: Vector3 = other.global_position - global_position
@@ -365,6 +390,8 @@ func find_nearest_hostile(max_distance: float) -> Unit:
 	for node: Node in get_tree().get_nodes_in_group(GROUP):
 		var other: Unit = node as Unit
 		if other == null or other == self or other.is_dead or not is_hostile_to(other) or other.is_invisible():
+			continue
+		if not can_target(other):
 			continue
 		var distance: float = edge_distance_to(other)
 		if distance <= best_distance:
@@ -409,6 +436,8 @@ func _is_valid_target(target: Variant) -> bool:
 		return false
 	var unit: Unit = target as Unit
 	if unit == null or unit.is_dead or unit == self:
+		return false
+	if is_hostile_to(unit) and not can_target(unit):
 		return false
 	# Enemies can't target an invisible unit.
 	return not (unit.is_invisible() and is_hostile_to(unit))
@@ -625,6 +654,33 @@ func turn_towards(direction: Vector3, delta: float) -> float:
 
 
 # --- Death ------------------------------------------------------------------
+
+## Flying unit: body and looks go up by the flying height, a shadow stays on the ground,
+## and the body moves to the air layer (it bumps only into other flying units).
+func _lift_into_air() -> void:
+	var offset: float = get_flying_offset()
+	collision_layer = AIR_LAYER
+	collision_mask = AIR_LAYER
+	for path: String in ["Visual", "CollisionShape3D"]:
+		var node: Node3D = get_node_or_null(path) as Node3D
+		if node != null:
+			node.position.y += offset
+	var material := StandardMaterial3D.new()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(0.0, 0.0, 0.0, 0.35)
+	var disc := CylinderMesh.new()
+	disc.top_radius = data.body_radius * 1.3
+	disc.bottom_radius = disc.top_radius
+	disc.height = 0.02
+	disc.material = material
+	var shadow := MeshInstance3D.new()
+	shadow.name = "Shadow"
+	shadow.mesh = disc
+	shadow.position.y = 0.03
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shadow)
+
 
 func _die() -> void:
 	_cancel_attack()

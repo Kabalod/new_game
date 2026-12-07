@@ -182,3 +182,4 @@ camera_alt_down={
 3d_physics/layer_1="ground"
 3d_physics/layer_2="obstacles"
 3d_physics/layer_3="units"
+3d_physics/layer_4="air"

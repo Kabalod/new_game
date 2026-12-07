@@ -44,6 +44,14 @@ extends Resource
 @export_range(1.0, 100.0, 0.5) var projectile_speed: float = 14.0
 ## Magic attack: armor doesn't lower its damage.
 @export var attack_is_magic: bool = false
+## Ranged units: can hit flying units. Melee units never hit flying units.
+@export var hits_air: bool = true
+
+@export_group("Flying")
+## Flies over the forest and over ground units; only ranged units with `hits_air` can hit it.
+@export var is_flying: bool = false
+## Height of the body above the ground, meters.
+@export_range(0.5, 20.0, 0.1) var flying_height: float = 3.5
 
 @export_group("AI")
 ## Enemies notice a hostile unit closer than this and start attacking it.

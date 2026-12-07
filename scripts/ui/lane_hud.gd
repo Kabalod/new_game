@@ -185,6 +185,7 @@ func _trooper_info(unit: Unit) -> String:
 	lines.append("%s (%s)" % [unit.data.display_name, owner_text])
 	lines.append("Здоровье %d/%d · урон %d · броня %.0f · дальность %.1f м" % [roundi(unit.health),
 		roundi(unit.get_max_health()), roundi(unit.get_attack_damage()), unit.get_armor(), unit.data.attack_range])
+	lines.append(_attack_kind(unit.data))
 	var soldier: LaneSoldier = unit.get_node_or_null("LaneSoldier") as LaneSoldier
 	if soldier != null:
 		lines.append("Из здания: %s" % soldier.source_name)
@@ -201,11 +202,26 @@ func _building_tooltip(building: BuildingData) -> String:
 		var unit: UnitData = building.unit_data
 		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d)" % [unit.display_name,
 			building.units_per_wave, roundi(unit.max_health), roundi(unit.attack_damage)]
+		text += "\n" + _attack_kind(unit)
 	for i: int in building.upgrades.size():
 		var upgrade: BuildingUpgrade = building.upgrades[i]
 		if upgrade.skill != null:
 			text += "\nУлучшение %d (%d з.): %s" % [i + 1, upgrade.cost, upgrade.skill.display_name]
 	return text
+
+
+## "Летает · дальний бой: земля и воздух" and the like.
+func _attack_kind(data: UnitData) -> String:
+	var attack: String
+	if data.projectile_scene == null:
+		attack = "ближний бой: только по земле"
+	elif data.hits_air:
+		attack = "дальний бой: по земле и по воздуху"
+	else:
+		attack = "дальний бой: только по земле"
+	if data.is_flying:
+		return "Летает · " + attack
+	return attack.left(1).to_upper() + attack.substr(1)
 
 
 # --- Building the screen ----------------------------------------------------

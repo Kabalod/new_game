@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/effects/arrow.tscn" id="1_arrow"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_udata"]
+
+[resource]
+script = ExtResource("2_udata")
+display_name = "Наездник на виверне"
+max_health = 280.0
+body_radius = 0.5
+armor = 1.0
+gold_reward = 3
+move_speed = 4.2
+turn_speed = 400.0
+attack_damage = 18.0
+attack_range = 5.0
+attack_cooldown = 1.8
+attack_point = 0.4
+attack_backswing = 0.4
+projectile_scene = ExtResource("1_arrow")
+projectile_speed = 15.0
+is_flying = true
+acquire_range = 8.0
