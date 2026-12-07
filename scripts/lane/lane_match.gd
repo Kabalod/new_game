@@ -27,8 +27,11 @@ extends Node3D
 @export var player_tower_lines: Array[Rect2] = [Rect2(-44.0, 7.0, 14.0, 3.0), Rect2(-44.0, -10.0, 14.0, 3.0)]
 ## Each side's base: from the map end to where the forest starts. The enemy's nuclear strike
 ## can't be aimed here and spares the units inside.
-@export var player_base: Rect2 = Rect2(-90.0, -30.0, 46.0, 60.0)
-@export var enemy_base: Rect2 = Rect2(44.0, -30.0, 46.0, 60.0)
+@export var player_base: Rect2 = Rect2(-120.0, -30.0, 76.0, 60.0)
+@export var enemy_base: Rect2 = Rect2(44.0, -30.0, 76.0, 60.0)
+## Behind each castle: where the economy (lumber mill, quarry, farm, forge, bank) is built.
+@export var player_economy_zone: Rect2 = Rect2(-116.0, -20.0, 28.0, 40.0)
+@export var enemy_economy_zone: Rect2 = Rect2(88.0, -20.0, 28.0, 40.0)
 @export var enemy_tower_lines: Array[Rect2] = [Rect2(30.0, 7.0, 14.0, 3.0), Rect2(30.0, -10.0, 14.0, 3.0)]
 @export_group("Parts")
 @export var controller: LaneController
@@ -88,6 +91,10 @@ func _ready() -> void:
 	hud.nuke_pressed.connect(controller.start_nuke_targeting)
 	controller.selection_changed.connect(hud.show_selection)
 	controller.message.connect(hud.show_message)
+	controller.group_changed.connect(hud.show_group)
+	hud.research_pressed.connect(func(troop_class: StringName, stat: StringName) -> void:
+		_report(player.do_research(troop_class, stat)))
+	hud.bank_pressed.connect(_on_bank_pressed)
 	navigation_region.bake_finished.connect(_on_bake_finished)
 	hud.show_faction_choice(rules.factions)
 
@@ -106,6 +113,12 @@ func start(index: int) -> void:
 		-1.0, enemy_castle_point.global_position, enemy_rally, enemy_tower_lines)
 	player.base_area = player_base
 	enemy.base_area = enemy_base
+	player.economy_zone = player_economy_zone
+	enemy.economy_zone = enemy_economy_zone
+	_add_ground_mark(player_economy_zone, rules.player_color, 0.2)
+	_add_ground_mark(enemy_economy_zone, rules.enemy_color, 0.2)
+	player.food_short.connect(func(missing: int) -> void:
+		hud.show_message("Не хватило еды: %d воинов не вышли в этой волне" % missing))
 	player.enemy = enemy
 	enemy.enemy = player
 	var ai := LaneAI.new()
@@ -144,10 +157,15 @@ func _make_side(side_name: String, team: Unit.Team, faction: FactionData, color:
 
 ## A see-through strip of the side's color on the ground: where its towers may stand.
 func _add_tower_line_mark(line: Rect2, color: Color) -> void:
+	_add_ground_mark(line, color, 0.35)
+
+
+## A see-through rectangle of `color` on the ground.
+func _add_ground_mark(line: Rect2, color: Color, alpha: float) -> void:
 	var material := StandardMaterial3D.new()
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(color.darkened(0.3), 0.35)
+	material.albedo_color = Color(color.darkened(0.3), alpha)
 	var plane := PlaneMesh.new()
 	plane.size = line.size
 	plane.material = material
@@ -220,12 +238,31 @@ func _on_restart_pressed() -> void:
 	get_tree().reload_current_scene()
 
 
+func _on_bank_pressed(action: StringName, kind: StringName) -> void:
+	match action:
+		&"income":
+			_report(player.buy_income())
+		&"sell":
+			_report(player.sell_resource(kind))
+		&"buy":
+			_report(player.buy_resource(kind))
+
+
+## Shows an error text from a player action ("" = done, nothing to show).
+func _report(problem: String) -> void:
+	if not problem.is_empty():
+		hud.show_message(problem)
+
+
 func _on_gold_cheat_pressed() -> void:
 	if player == null or enemy == null:
 		return
-	player.add_gold(LaneHud.CHEAT_GOLD)
-	enemy.add_gold(LaneHud.CHEAT_GOLD)
-	hud.show_message("+%d золота обоим игрокам" % LaneHud.CHEAT_GOLD)
+	for side: LaneSide in [player, enemy]:
+		side.add_gold(LaneHud.CHEAT_GOLD)
+		for kind: StringName in [&"wood", &"stone", &"food"]:
+			side.add_resource(kind, LaneHud.CHEAT_RESOURCE)
+	hud.show_message("+%d золота и по %d дерева, камня и еды обоим игрокам" % [LaneHud.CHEAT_GOLD,
+		LaneHud.CHEAT_RESOURCE])
 
 
 func _on_menu_pressed() -> void:

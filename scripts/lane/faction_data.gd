@@ -15,8 +15,13 @@ extends Resource
 @export var towers: Array[BuildingData] = []
 
 
-## Buildings, then towers: the order of the build buttons and keys.
+## Economy buildings (lumber mill, quarry, farm, forge, bank): built behind the castle.
+@export var economy: Array[BuildingData] = []
+
+
+## Buildings, then towers, then economy: the order of the build buttons (keys for the first 8).
 func get_build_list() -> Array[BuildingData]:
 	var list: Array[BuildingData] = buildings.duplicate()
 	list.append_array(towers)
+	list.append_array(economy)
 	return list

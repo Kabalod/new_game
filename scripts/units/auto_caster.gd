@@ -35,4 +35,4 @@ func _physics_process(delta: float) -> void:
 		_cooldown_left = RECHECK_TIME
 		return
 	ability.effect.apply(_unit, ability_level)
-	_cooldown_left = ability.get_cooldown(ability_level)
+	_cooldown_left = ability.get_cooldown(ability_level) * _unit.spell_cooldown_multiplier

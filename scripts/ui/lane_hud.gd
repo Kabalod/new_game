@@ -15,15 +15,21 @@ signal menu_pressed
 signal gold_cheat_pressed
 signal sell_pressed
 signal nuke_pressed
+## Forge improvement chosen (class of troops and stat, see LaneForge).
+signal research_pressed(troop_class: StringName, stat: StringName)
+## Bank: action is &"income", &"sell" or &"buy"; kind is the resource for trade.
+signal bank_pressed(action: StringName, kind: StringName)
 
 ## How often the texts are refreshed, seconds.
 const REFRESH_TIME: float = 0.2
 const MESSAGE_TIME: float = 2.5
 const FONT_SIZE: int = 16
-const BUILD_ICON_SIZE: Vector2 = Vector2(72, 72)
+const BUILD_ICON_SIZE: Vector2 = Vector2(64, 64)
 const INFO_MIN_WIDTH: float = 380.0
 ## Gold the test button gives to each player.
 const CHEAT_GOLD: int = 2000
+## And this much wood, stone and food.
+const CHEAT_RESOURCE: int = 500
 
 var _side: LaneSide
 var _selected: Unit = null
@@ -38,6 +44,12 @@ var _icons: BuildIcons
 var _message_label: Label
 var _bottom: Control
 var _build_row: HBoxContainer
+var _economy_row: HBoxContainer
+## Buttons of the selected forge or bank: [{button, text: Callable, enabled: Callable}].
+var _service_grid: GridContainer
+var _service_entries: Array[Dictionary] = []
+var _service_of: LaneBuilding = null
+var _group: Array[LaneBuilding] = []
 var _build_buttons: Array[Button] = []
 var _info_label: Label
 var _upgrade_button: Button
@@ -87,16 +99,18 @@ func set_player_side(side: LaneSide) -> void:
 	var list: Array[BuildingData] = side.faction.get_build_list()
 	for i: int in list.size():
 		var building: BuildingData = list[i]
-		var button := _make_button("%d" % building.cost)
+		var button := _make_button(LaneSide.cost_text(building.get_cost()))
+		button.add_theme_font_size_override("font_size", 11)
 		button.icon = _icons.make_icon(building, side)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.custom_minimum_size = BUILD_ICON_SIZE + Vector2(0, 24)
+		button.custom_minimum_size = BUILD_ICON_SIZE + Vector2(10, 24)
 		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-		button.tooltip_text = "Клавиша %d\n%s" % [i + 1, _building_tooltip(building)]
+		var key_text: String = "Клавиша %d\n" % (i + 1) if i < LaneController.BUILD_ACTIONS.size() else ""
+		button.tooltip_text = key_text + _building_tooltip(building)
 		button.pressed.connect(func() -> void: build_pressed.emit(i))
-		_build_row.add_child(button)
+		(_economy_row if building.behind_base else _build_row).add_child(button)
 		_build_buttons.append(button)
 	_refresh()
 
@@ -108,6 +122,13 @@ func set_wave(number: int, time_left: float) -> void:
 
 func show_selection(unit: Unit) -> void:
 	_selected = unit
+	_rebuild_service()
+	_refresh()
+
+
+## Double-click selection: all these buildings act together.
+func show_group(group: Array[LaneBuilding]) -> void:
+	_group = group.duplicate()
 	_refresh()
 
 
@@ -142,16 +163,20 @@ func _refresh() -> void:
 		return
 	_wave_label.text = "%s через %d" % ["Первая волна" if _wave_number == 0 else "Волна %d" % (_wave_number + 1),
 		ceili(_wave_time_left)]
-	var enemy_text: String = ""
-	if _side.enemy != null:
-		enemy_text = "   |   Враг: %s" % _side.enemy.faction.display_name
-	_top_label.text = "Золото: %d (+%d за волну)   |   Постройки: %d/%d   |   Башни: %d/%d   |   Войска: %d%s" % [
-		_side.gold, _side.get_wave_income(), _side.get_building_count(), _side.rules.max_buildings,
-		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops(), enemy_text]
+	_top_label.text = ("Золото %d +%d · Дерево %d +%d · Камень %d +%d · Еда %d +%d (войскам −%d)   |   "
+		+ "Постройки %d/%d · Башни %d/%d · Войска %d") % [
+		_side.gold, _side.get_income(&"gold"), _side.wood, _side.get_income(&"wood"),
+		_side.stone, _side.get_income(&"stone"), _side.food, _side.get_income(&"food"), _side.get_food_need(),
+		_side.get_building_count(), _side.rules.max_buildings,
+		_side.get_tower_count(), _side.rules.max_towers, _side.get_alive_troops()]
 	var list: Array[BuildingData] = _side.faction.get_build_list()
 	for i: int in _build_buttons.size():
 		var building: BuildingData = list[i]
-		_build_buttons[i].modulate = Color.WHITE if _side.gold >= building.cost else Color(1, 1, 1, 0.5)
+		_build_buttons[i].modulate = Color.WHITE if _side.can_pay(building.get_cost()) else Color(1, 1, 1, 0.5)
+	for entry: Dictionary in _service_entries:
+		var button: Button = entry.button
+		button.text = (entry.text as Callable).call()
+		button.disabled = not (entry.enabled as Callable).call()
 	_refresh_nuke()
 	_refresh_info()
 
@@ -165,25 +190,35 @@ func _refresh_nuke() -> void:
 func _refresh_info() -> void:
 	if _selected == null or not is_instance_valid(_selected) or _selected.is_dead:
 		_selected = null
-		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЛКМ по зданию: выбрать, U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
-			% _build_buttons.size()
+		_rebuild_service()
+		_info_label.text = "Клавиши 1–%d или иконки слева: построить (наведите на иконку — описание).\nЛКМ по зданию: выбрать, двойной клик: все такие же. U: улучшить, X: продать. N: ядерный удар.\nShift+ЛКМ: строить несколько подряд. ПКМ/Esc: отмена." \
+			% LaneController.BUILD_ACTIONS.size()
 		_upgrade_button.visible = false
 		_sell_button.visible = false
 		return
 	var building: LaneBuilding = _selected as LaneBuilding
 	if building != null:
+		var group_size: int = _group.filter(func(b: LaneBuilding) -> bool:
+			return is_instance_valid(b) and not b.is_dead).size()
 		_info_label.text = _building_info(building)
+		if group_size > 1:
+			_info_label.text = "Выбрано: %s ×%d — улучшение и продажа для всех\n%s" % [
+				building.building.display_name, group_size, _info_label.text]
 		var own: bool = _side.buildings.has(building)
 		_sell_button.visible = own
 		if own:
-			_sell_button.text = "Продать (X): +%d золота" % _side.get_sell_price(building)
+			_sell_button.text = "Продать все (X)" if group_size > 1 \
+				else "Продать (X): +%s" % LaneSide.cost_text(_side.get_sell_price(building))
 		var next: BuildingUpgrade = building.get_next_upgrade()
 		_upgrade_button.visible = own and next != null
 		if next != null:
-			_upgrade_button.text = "Улучшить (U): %d золота" % next.cost
-			if next.gold_per_wave > 0:
-				_upgrade_button.text += ", доход +%d" % next.gold_per_wave
-			_upgrade_button.disabled = _side.gold < next.cost
+			_upgrade_button.text = "Улучшить (U): %s" % LaneSide.cost_text(next.get_cost())
+			if group_size > 1:
+				_upgrade_button.text = "Улучшить все (U): %s за каждое" % LaneSide.cost_text(next.get_cost())
+			var gains: String = _income_text(next)
+			if not gains.is_empty():
+				_upgrade_button.text += ", " + gains
+			_upgrade_button.disabled = not _side.can_pay(next.get_cost())
 	else:
 		_info_label.text = _trooper_info(_selected)
 		_upgrade_button.visible = false
@@ -201,15 +236,19 @@ func _building_info(building: LaneBuilding) -> String:
 	else:
 		lines.append("%s (%s) · улучшений %d/%d" % [data.display_name, owner_text, building.level, data.get_max_level()])
 	lines.append("Здоровье %d/%d · броня %.0f" % [roundi(building.health), roundi(building.get_max_health()), building.get_armor()])
-	if building.get_gold_per_wave() > 0:
-		lines.append("Доход: +%d золота каждую волну" % building.get_gold_per_wave())
+	var produce: PackedStringArray = []
+	for kind: StringName in LaneSide.RESOURCES:
+		if building.get_income(kind) > 0:
+			produce.append("+%d %s" % [building.get_income(kind), LaneSide.RESOURCE_NAMES[kind]])
+	if not produce.is_empty():
+		lines.append("Каждую волну: %s" % ", ".join(produce))
 	if data.is_tower:
 		lines.append("Башня: урон %d, выстрел раз в %.1f с, дальность %.1f м" % [
 			roundi(building.get_attack_damage()), data.stats.attack_cooldown, data.stats.attack_range])
 		lines.append(_attack_kind(data.stats))
 	if data.unit_data != null:
-		lines.append("Каждую волну: %s ×%d (+%d%% здоровья, +%d%% урона)" % [data.unit_data.display_name,
-			data.units_per_wave, roundi(building.get_troop_health_bonus() * 100.0),
+		lines.append("Выпускает: %s ×%d, еда %d за воина (+%d%% здоровья, +%d%% урона)" % [data.unit_data.display_name,
+			data.units_per_wave, data.food_per_unit, roundi(building.get_troop_health_bonus() * 100.0),
 			roundi(building.get_troop_damage_bonus() * 100.0)])
 	for i: int in data.upgrades.size():
 		var upgrade: BuildingUpgrade = data.upgrades[i]
@@ -237,13 +276,18 @@ func _trooper_info(unit: Unit) -> String:
 
 
 func _building_tooltip(building: BuildingData) -> String:
-	var text: String = "%s — %d золота\n%s" % [building.display_name, building.cost, building.description]
-	if building.gold_per_wave > 0:
-		text += "\nДоход: +%d золота каждую волну" % building.gold_per_wave
+	var text: String = "%s — %s\n%s" % [building.display_name, _cost_words(building.get_cost()),
+		building.description]
+	var produce: PackedStringArray = []
+	for kind: StringName in LaneSide.RESOURCES:
+		if building.get_income(kind) > 0:
+			produce.append("+%d %s" % [building.get_income(kind), LaneSide.RESOURCE_NAMES[kind]])
+	if not produce.is_empty():
+		text += "\nКаждую волну: %s" % ", ".join(produce)
 	if building.unit_data != null:
 		var unit: UnitData = building.unit_data
-		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d)" % [unit.display_name,
-			building.units_per_wave, roundi(unit.max_health), roundi(unit.attack_damage)]
+		text += "\nКаждую волну: %s ×%d (здоровье %d, урон %d), еда %d за воина" % [unit.display_name,
+			building.units_per_wave, roundi(unit.max_health), roundi(unit.attack_damage), building.food_per_unit]
 		text += "\n" + _attack_kind(unit)
 	if building.is_tower:
 		var stats: UnitData = building.stats
@@ -256,11 +300,30 @@ func _building_tooltip(building: BuildingData) -> String:
 			% roundi(building.repair_time)
 	for i: int in building.upgrades.size():
 		var upgrade: BuildingUpgrade = building.upgrades[i]
-		if upgrade.skill != null:
-			text += "\nУлучшение %d (%d з.): %s" % [i + 1, upgrade.cost, upgrade.skill.display_name]
-			if upgrade.gold_per_wave > 0:
-				text += ", доход +%d" % upgrade.gold_per_wave
+		var what: String = upgrade.skill.display_name if upgrade.skill != null else ""
+		var gains: String = _income_text(upgrade)
+		if not gains.is_empty():
+			what += (", " if not what.is_empty() else "") + gains
+		text += "\nУлучшение %d (%s): %s" % [i + 1, LaneSide.cost_text(upgrade.get_cost()), what]
 	return text
+
+
+## "120 золота, 40 дерева" for a tooltip.
+func _cost_words(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for kind: StringName in LaneSide.RESOURCES:
+		if int(cost.get(kind, 0)) > 0:
+			parts.append("%d %s" % [int(cost[kind]), LaneSide.RESOURCE_NAMES[kind]])
+	return ", ".join(parts) if not parts.is_empty() else "даром"
+
+
+## "доход +6 золота, +8 дерева" for what an upgrade adds every wave.
+func _income_text(upgrade: BuildingUpgrade) -> String:
+	var parts: PackedStringArray = []
+	for kind: StringName in LaneSide.RESOURCES:
+		if upgrade.get_income(kind) > 0:
+			parts.append("+%d %s" % [upgrade.get_income(kind), LaneSide.RESOURCE_NAMES[kind]])
+	return ("доход " + ", ".join(parts)) if not parts.is_empty() else ""
 
 
 ## "Летает · дальний бой: земля и воздух" and the like.
@@ -290,8 +353,9 @@ func _build_top_bar() -> void:
 	_top_label.add_theme_font_size_override("font_size", FONT_SIZE)
 	_top_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(_top_label)
-	var cheat := _make_button("+%d золота обоим" % CHEAT_GOLD)
-	cheat.tooltip_text = "Тестовая кнопка: даёт по %d золота вам и компьютеру" % CHEAT_GOLD
+	var cheat := _make_button("+%d золота и ресурсов обоим" % CHEAT_GOLD)
+	cheat.tooltip_text = "Тестовая кнопка: даёт по %d золота и по %d дерева, камня и еды вам и компьютеру" % [
+		CHEAT_GOLD, CHEAT_RESOURCE]
 	cheat.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	cheat.offset_top = 36.0
 	cheat.offset_right = -8.0
@@ -341,6 +405,13 @@ func _build_bottom() -> void:
 	_build_row = HBoxContainer.new()
 	_build_row.add_theme_constant_override("separation", 4)
 	build_column.add_child(_build_row)
+	var economy_title := Label.new()
+	economy_title.text = "Хозяйство (строится за замком)"
+	economy_title.add_theme_font_size_override("font_size", FONT_SIZE)
+	build_column.add_child(economy_title)
+	_economy_row = HBoxContainer.new()
+	_economy_row.add_theme_constant_override("separation", 4)
+	build_column.add_child(_economy_row)
 	_nuke_button = _make_button("Ядерный удар (N)")
 	_nuke_button.add_theme_color_override("font_color", Color(1.0, 0.55, 0.3))
 	_nuke_button.pressed.connect(func() -> void: nuke_pressed.emit())
@@ -365,6 +436,85 @@ func _build_bottom() -> void:
 	_sell_button = _make_button("Продать")
 	_sell_button.pressed.connect(func() -> void: sell_pressed.emit())
 	actions.add_child(_sell_button)
+	_service_grid = GridContainer.new()
+	_service_grid.add_theme_constant_override("h_separation", 4)
+	_service_grid.add_theme_constant_override("v_separation", 4)
+	info_column.add_child(_service_grid)
+
+
+# --- Forge and bank -------------------------------------------------------------
+
+## Fills the forge or bank buttons for the selected building (or clears them).
+func _rebuild_service() -> void:
+	var building: LaneBuilding = _selected as LaneBuilding
+	if building == _service_of and building != null:
+		return
+	_service_of = building
+	for child: Node in _service_grid.get_children():
+		child.queue_free()
+	_service_entries.clear()
+	if building == null or _side == null or not _side.buildings.has(building):
+		return
+	match building.building.service:
+		BuildingData.Service.FORGE:
+			_build_forge_buttons()
+		BuildingData.Service.BANK:
+			_build_bank_buttons()
+
+
+func _build_forge_buttons() -> void:
+	_service_grid.columns = LaneForge.CLASSES.size()
+	for troop_class: StringName in LaneForge.CLASSES:
+		var header := Label.new()
+		header.text = LaneForge.CLASS_NAMES[troop_class]
+		header.add_theme_font_size_override("font_size", 12)
+		_service_grid.add_child(header)
+	for stat: StringName in LaneForge.STATS:
+		for troop_class: StringName in LaneForge.CLASSES:
+			var tooltip: String = "%s: %s — %s" % [LaneForge.CLASS_NAMES[troop_class], LaneForge.STAT_NAMES[stat],
+				LaneForge.describe(stat)]
+			_add_service_button(
+				func() -> String:
+					var cost: Dictionary = _side.get_research_cost(troop_class, stat)
+					return "%s %d/%d%s" % [LaneForge.STAT_NAMES[stat], _side.get_research_level(troop_class, stat),
+						_side.rules.forge_levels, "" if cost.is_empty() else "\n" + LaneSide.cost_text(cost)],
+				func() -> bool:
+					var cost: Dictionary = _side.get_research_cost(troop_class, stat)
+					return not cost.is_empty() and _side.can_pay(cost),
+				func() -> void: research_pressed.emit(troop_class, stat), tooltip)
+
+
+func _build_bank_buttons() -> void:
+	_service_grid.columns = 2
+	_add_service_button(
+		func() -> String: return "Купить доход: +%d золота за волну\nза %dз" % [
+			_side.rules.bank_income_amount, _side.get_bank_income_price()],
+		func() -> bool: return _side.gold >= _side.get_bank_income_price(),
+		func() -> void: bank_pressed.emit(&"income", &""),
+		"Каждая покупка дороже предыдущей на %d золота" % _side.rules.bank_income_price_step)
+	_add_service_button(func() -> String: return "Куплено дохода: +%d" % _side.bought_income,
+		func() -> bool: return false, func() -> void: pass, "")
+	for kind: StringName in [&"wood", &"stone", &"food"]:
+		var lot: int = _side.rules.bank_lot
+		_add_service_button(
+			func() -> String: return "Продать %d %s\n→ %dз" % [lot, LaneSide.RESOURCE_NAMES[kind],
+				int(_side.rules.bank_sell_price[kind])],
+			func() -> bool: return _side.get_amount(kind) >= lot,
+			func() -> void: bank_pressed.emit(&"sell", kind), "Продажа невыгодная")
+		_add_service_button(
+			func() -> String: return "Купить %d %s\nза %dз" % [lot, LaneSide.RESOURCE_NAMES[kind],
+				int(_side.rules.bank_buy_price[kind])],
+			func() -> bool: return _side.gold >= int(_side.rules.bank_buy_price[kind]),
+			func() -> void: bank_pressed.emit(&"buy", kind), "Покупка дорогая")
+
+
+func _add_service_button(text: Callable, enabled: Callable, pressed: Callable, tooltip: String) -> void:
+	var button := _make_button(text.call())
+	button.add_theme_font_size_override("font_size", 11)
+	button.tooltip_text = tooltip
+	button.pressed.connect(pressed)
+	_service_grid.add_child(button)
+	_service_entries.append({"button": button, "text": text, "enabled": enabled})
 
 
 func _build_choice_overlay() -> void:

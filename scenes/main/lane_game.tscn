@@ -22,14 +22,14 @@ geometry_collision_mask = 1
 agent_height = 2.0
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_2aigm"]
-size = Vector3(180, 0.2, 60)
+size = Vector3(240, 0.2, 60)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mr0bh"]
 albedo_color = Color(0.36, 0.47, 0.28, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_n70gj"]
 material = SubResource("StandardMaterial3D_mr0bh")
-size = Vector3(180, 0.2, 60)
+size = Vector3(240, 0.2, 60)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rmck6"]
 albedo_color = Color(0.5, 0.42, 0.3, 1)
@@ -126,7 +126,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -66, 0, 0)
 script = ExtResource("4_y3yf8")
 zoom_max = 45.0
 zoom_default = 28.0
-bounds = Rect2(-88, -26, 176, 52)
+bounds = Rect2(-118, -26, 236, 52)
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig" unique_id=888092756]
 current = true

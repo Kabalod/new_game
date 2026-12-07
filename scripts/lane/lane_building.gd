@@ -98,9 +98,14 @@ func shows_health_when_dead() -> bool:
 
 ## Gold this building adds every wave: its own and that of every upgrade done.
 func get_gold_per_wave() -> int:
-	var total: int = building.gold_per_wave
+	return get_income(&"gold")
+
+
+## A resource this building adds every wave: its own and that of every upgrade done.
+func get_income(kind: StringName) -> int:
+	var total: int = building.get_income(kind)
 	for i: int in level:
-		total += building.upgrades[i].gold_per_wave
+		total += building.upgrades[i].get_income(kind)
 	return total
 
 
@@ -261,10 +266,11 @@ func _build_visual() -> void:
 	var radius: float = data.body_radius
 	var height: float = building.height
 	var walls_material := _material(_team_color.darkened(0.15))
-	var roof_material := _material(_roof_color)
+	var roof_material := _material(building.accent_color if building.behind_base else _roof_color)
 	if building.is_tower:
 		_build_tower_visual(visual, walls_material)
 		return
+	_add_prop(visual)
 	# Walls: "Body" is what flashes on a hit and lights up when selected.
 	var walls := BoxMesh.new()
 	walls.size = Vector3(radius * 1.5, height, radius * 1.5)
@@ -334,6 +340,58 @@ func _build_tower_visual(visual: Node3D, walls_material: StandardMaterial3D) -> 
 	_pips.position = Vector3(0.0, height * 0.7, -radius * 0.92)
 	visual.add_child(_pips)
 	_update_pips()
+
+
+## Economy buildings: a small decoration in front, so each kind is easy to tell at a glance.
+func _add_prop(visual: Node3D) -> void:
+	var radius: float = data.body_radius
+	var front: float = -radius * 1.1
+	match building.prop:
+		BuildingData.Prop.FIELD:
+			# Rows of crops on a brown field.
+			var field := BoxMesh.new()
+			field.size = Vector3(radius * 2.2, 0.06, radius * 0.9)
+			field.material = _material(Color(0.42, 0.3, 0.16))
+			_add_mesh(visual, "Field", field, Vector3(0.0, 0.03, front - radius * 0.2))
+			var crop := BoxMesh.new()
+			crop.size = Vector3(radius * 2.0, 0.25, 0.12)
+			crop.material = _material(Color(0.85, 0.75, 0.25))
+			for i: int in 3:
+				_add_mesh(visual, "Crop", crop, Vector3(0.0, 0.15, front - radius * 0.2 + (i - 1) * 0.28))
+		BuildingData.Prop.LOGS:
+			var log_mesh := CylinderMesh.new()
+			log_mesh.top_radius = 0.18
+			log_mesh.bottom_radius = 0.18
+			log_mesh.height = radius * 1.6
+			log_mesh.material = _material(Color(0.45, 0.28, 0.14))
+			for i: int in 3:
+				var node := _add_mesh(visual, "Log", log_mesh,
+					Vector3((i - 1) * 0.38, 0.18 + (0.3 if i == 1 else 0.0), front))
+				node.rotation.z = PI * 0.5
+		BuildingData.Prop.STONES:
+			var rock := SphereMesh.new()
+			rock.radius = 0.35
+			rock.height = 0.55
+			rock.material = _material(Color(0.55, 0.55, 0.58))
+			for i: int in 3:
+				_add_mesh(visual, "Stone", rock, Vector3((i - 1) * 0.6, 0.25, front + (i % 2) * 0.3))
+		BuildingData.Prop.ANVIL:
+			var anvil := BoxMesh.new()
+			anvil.size = Vector3(0.7, 0.45, 0.35)
+			anvil.material = _material(Color(0.2, 0.2, 0.22))
+			_add_mesh(visual, "Anvil", anvil, Vector3(0.0, 0.23, front))
+			var chimney := BoxMesh.new()
+			chimney.size = Vector3(0.45, building.height * 1.6, 0.45)
+			chimney.material = _material(Color(0.3, 0.28, 0.27))
+			_add_mesh(visual, "Chimney", chimney, Vector3(radius * 0.5, building.height * 0.8, radius * 0.4))
+		BuildingData.Prop.COINS:
+			var coin := CylinderMesh.new()
+			coin.top_radius = 0.22
+			coin.bottom_radius = 0.22
+			coin.height = 0.08
+			coin.material = _material(Color(1.0, 0.82, 0.2), 0.6)
+			for i: int in 5:
+				_add_mesh(visual, "Coin", coin, Vector3(0.0, 0.05 + i * 0.09, front))
 
 
 ## One gold mark on the front wall per upgrade done.

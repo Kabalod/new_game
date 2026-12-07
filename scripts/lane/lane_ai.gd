@@ -1,8 +1,9 @@
 class_name LaneAI
 extends Node
-## The computer player of the "Битва баз" mode. Every few seconds it spends its gold:
-## builds a new building (in the front rows of its zone) or a tower (on its tower line),
-## or upgrades one it has.
+## The computer player of the "Битва баз" mode. Every few seconds it spends its resources:
+## first the economy it lacks (farms for the food its troops eat, lumber mills, quarries, then a
+## forge and a bank), then a new building (in the front rows of its zone) or a tower (on its tower
+## line), or an upgrade; it also uses the forge, the bank and the nuclear strike.
 ## Put it as a child of the LaneSide it plays for.
 
 ## Seconds between decisions.
@@ -11,6 +12,8 @@ extends Node
 @export_range(0.0, 1.0, 0.05) var upgrade_chance: float = 0.4
 ## Chance to skip a turn and save gold for something expensive.
 @export_range(0.0, 1.0, 0.05) var save_chance: float = 0.25
+## Chance to spend a turn on a forge improvement (when it has a forge).
+@export_range(0.0, 1.0, 0.05) var research_chance: float = 0.25
 ## Uses the nuclear strike only if it kills at least this many more enemy troops than its own
 ## (own losses count double).
 @export_range(1, 100) var nuke_min_kills: int = 8
@@ -33,6 +36,11 @@ func _process(delta: float) -> void:
 	if _side.castle == null or _side.castle.is_dead:
 		return
 	_try_nuke()
+	_use_bank()
+	if _build_needed_economy():
+		return
+	if randf() < research_chance and _try_research():
+		return
 	if randf() < save_chance:
 		return
 	var upgradable: Array[LaneBuilding] = _affordable_upgrades()
@@ -48,7 +56,7 @@ func _affordable_upgrades() -> Array[LaneBuilding]:
 	var result: Array[LaneBuilding] = []
 	for building: LaneBuilding in _side.buildings:
 		var next: BuildingUpgrade = building.get_next_upgrade()
-		if building.can_upgrade() and next.cost <= _side.gold:
+		if building.can_upgrade() and _side.can_pay(next.get_cost()):
 			result.append(building)
 	return result
 
@@ -58,10 +66,79 @@ func _affordable_buildings() -> Array[BuildingData]:
 	var towers_full: bool = _side.get_tower_count() >= _side.rules.max_towers
 	var buildings_full: bool = _side.get_building_count() >= _side.rules.max_buildings
 	for building: BuildingData in _side.faction.get_build_list():
-		if building.cost > _side.gold or (towers_full if building.is_tower else buildings_full):
+		if not _side.can_pay(building.get_cost()) or (towers_full if building.is_tower else buildings_full):
 			continue
+		if building.behind_base:
+			continue  # the economy is built by need, see _needed_economy
 		result.append(building)
 	return result
+
+
+## The economy building the side lacks most right now, or null.
+func _needed_economy() -> BuildingData:
+	var troop_buildings: int = _side.buildings.filter(func(b: LaneBuilding) -> bool:
+		return b.building.unit_data != null).size()
+	for building: BuildingData in _side.faction.economy:
+		var have: int = _side.count_of(building)
+		if building.food_per_wave > 0 and _side.get_income(&"food") < _side.get_food_need() + 2:
+			return building
+		if building.wood_per_wave > 0 and have < 1 + floori(troop_buildings / 3.0):
+			return building
+		if building.stone_per_wave > 0 and have < floori((troop_buildings + 2) / 4.0):
+			return building
+		if building.service == BuildingData.Service.FORGE and have == 0 and troop_buildings >= 3:
+			return building
+		if building.service == BuildingData.Service.BANK and have == 0 and troop_buildings >= 6:
+			return building
+	return null
+
+
+## Builds the needed economy building if it can; returns true if it should wait for it.
+func _build_needed_economy() -> bool:
+	var needed: BuildingData = _needed_economy()
+	if needed == null or _side.get_building_count() >= _side.rules.max_buildings:
+		return false
+	if _side.can_pay(needed.get_cost()):
+		_build(needed)
+		return true
+	return randf() < 0.5  # save up for it now and then
+
+
+## A forge improvement for the class it has most troops of.
+func _try_research() -> bool:
+	if not _side.has_service(BuildingData.Service.FORGE):
+		return false
+	var counts: Dictionary = {}
+	for building: LaneBuilding in _side.buildings:
+		if building.building.unit_data != null:
+			var troop_class: StringName = LaneForge.class_of(building.building.unit_data)
+			counts[troop_class] = int(counts.get(troop_class, 0)) + 1
+	if counts.is_empty():
+		return false
+	var best_class: StringName = counts.keys()[0]
+	for troop_class: StringName in counts:
+		if counts[troop_class] > counts[best_class]:
+			best_class = troop_class
+	var stats: Array[StringName] = LaneForge.STATS.duplicate()
+	stats.shuffle()
+	for stat: StringName in stats:
+		var cost: Dictionary = _side.get_research_cost(best_class, stat)
+		if not cost.is_empty() and _side.can_pay(cost):
+			return _side.do_research(best_class, stat).is_empty()
+	return false
+
+
+## Bank: buys income with spare gold, buys food it lacks, sells piles of wood and stone.
+func _use_bank() -> void:
+	if not _side.has_service(BuildingData.Service.BANK):
+		return
+	if _side.food < _side.get_food_need() and _side.gold > 300:
+		_side.buy_resource(&"food")
+	if _side.gold > _side.get_bank_income_price() + 400:
+		_side.buy_income()
+	for kind: StringName in [&"wood", &"stone"]:
+		if _side.get_amount(kind) > 600:
+			_side.sell_resource(kind)
 
 
 ## Builds in one of the free spots closest to the enemy.

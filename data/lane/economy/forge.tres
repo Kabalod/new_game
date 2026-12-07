@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/lane/building_data.gd" id="1_bdata"]
+[ext_resource type="Script" path="res://scripts/units/unit_data.gd" id="2_udata"]
+[ext_resource type="Script" path="res://scripts/lane/building_upgrade.gd" id="3_upgr"]
+
+[sub_resource type="Resource" id="Resource_stats"]
+script = ExtResource("2_udata")
+display_name = "Кузница"
+max_health = 600.0
+body_radius = 1.4
+armor = 2.0
+gold_reward = 15
+move_speed = 0.5
+attack_damage = 0.0
+
+[resource]
+script = ExtResource("1_bdata")
+display_name = "Кузница"
+description = "Улучшения для классов войск: атака, защита, скорость атаки, здоровье, мана. Действуют на воинов, которые выйдут после улучшения. Одна на игрока."
+cost = 150
+wood_cost = 80
+stone_cost = 40
+behind_base = true
+max_count = 1
+service = 1
+stats = SubResource("Resource_stats")
+units_per_wave = 0
+food_per_unit = 0
+upgrades = Array[ExtResource("3_upgr")]([])
+height = 2.6
+accent_color = Color(0.3, 0.3, 0.35, 1)
+prop = 4

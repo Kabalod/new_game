@@ -9,6 +9,8 @@ extends Node
 
 ## Emitted when the selected building or trooper changes (null = nothing selected).
 signal selection_changed(selected: Unit)
+## Double-click: all the player's buildings of one kind are selected (empty = single selection).
+signal group_changed(group: Array[LaneBuilding])
 ## A short text for the player ("Не хватает золота").
 signal message(text: String)
 
@@ -29,6 +31,8 @@ const BUILD_ACTIONS: Array[StringName] = [&"item_1", &"item_2", &"item_3", &"ite
 ## The player's side; set by LaneMatch when the match starts.
 var side: LaneSide
 var selected: Unit = null
+## Buildings selected together by a double-click (upgrade and sell act on all of them).
+var group: Array[LaneBuilding] = []
 
 var _placing: BuildingData = null
 ## Aiming the castle's nuclear strike (the ghost is then a flat circle of the blast).
@@ -82,14 +86,35 @@ func start_nuke_targeting() -> void:
 
 ## Sells the selected building of the player.
 func sell_selected() -> void:
-	var building: LaneBuilding = selected as LaneBuilding
-	if side == null or building == null or not side.buildings.has(building):
+	var targets: Array[LaneBuilding] = _selected_buildings()
+	if side == null or targets.is_empty():
 		message.emit("Выберите своё здание")
 		return
-	var price: int = side.get_sell_price(building)
+	var total: Dictionary = {}
 	select(null)
-	var problem: String = side.sell(building)
-	message.emit(problem if not problem.is_empty() else "Продано за %d золота" % price)
+	var sold: int = 0
+	for building: LaneBuilding in targets:
+		var price: Dictionary = side.get_sell_price(building)
+		if side.sell(building).is_empty():
+			sold += 1
+			for kind: StringName in price:
+				total[kind] = int(total.get(kind, 0)) + int(price[kind])
+	if sold > 0:
+		message.emit("Продано зданий: %d, получено %s" % [sold, LaneSide.cost_text(total)])
+
+
+## The player's own buildings in the selection: the double-click group, or the one selected.
+func _selected_buildings() -> Array[LaneBuilding]:
+	if side == null:
+		return []
+	var result: Array[LaneBuilding] = []
+	var candidates: Array[LaneBuilding] = group.duplicate()
+	if candidates.is_empty() and selected is LaneBuilding:
+		candidates.append(selected as LaneBuilding)
+	for building: LaneBuilding in candidates:
+		if is_instance_valid(building) and not building.is_dead and side.buildings.has(building):
+			result.append(building)
+	return result
 
 
 ## Starts placing entry number `index` (0-based) of the faction's build list.
@@ -101,8 +126,8 @@ func start_placement(index: int) -> void:
 		return
 	var building: BuildingData = list[index]
 	_aiming_nuke = false
-	if side.gold < building.cost:
-		message.emit("Не хватает золота: нужно %d" % building.cost)
+	if not side.can_pay(building.get_cost()):
+		message.emit(side.missing_text(building.get_cost()))
 		return
 	_placing = building
 	var mesh := CylinderMesh.new()
@@ -128,19 +153,32 @@ func cancel_placement() -> void:
 
 
 func upgrade_selected() -> void:
-	var building: LaneBuilding = selected as LaneBuilding
-	if side == null or building == null:
-		message.emit("Выберите своё здание")
-		return
-	if building.is_castle:
+	if selected is LaneBuilding and (selected as LaneBuilding).is_castle:
 		message.emit("Замок не улучшается")
 		return
-	var problem: String = side.upgrade(building)
-	if not problem.is_empty():
+	var targets: Array[LaneBuilding] = _selected_buildings()
+	if targets.is_empty():
+		message.emit("Выберите своё здание")
+		return
+	# Lowest level first, so a group evens out.
+	targets.sort_custom(func(a: LaneBuilding, b: LaneBuilding) -> bool: return a.level < b.level)
+	var done: int = 0
+	var problem: String = ""
+	for building: LaneBuilding in targets:
+		var result: String = side.upgrade(building)
+		if result.is_empty():
+			done += 1
+		elif problem.is_empty():
+			problem = result
+	if targets.size() > 1:
+		message.emit("Улучшено: %d из %d%s" % [done, targets.size(),
+			"" if problem.is_empty() else " (" + problem + ")"])
+	elif not problem.is_empty():
 		message.emit(problem)
 
 
 func select(unit: Unit) -> void:
+	_clear_group()
 	if unit == selected:
 		return
 	if selected != null and is_instance_valid(selected):
@@ -201,8 +239,36 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_nuke(click.position)
 	elif _placing != null:
 		_try_place(click.position, click.shift_pressed)
+	elif click.double_click:
+		select_all_like(_unit_at(click.position))
 	else:
 		select(_unit_at(click.position))
+
+
+## Double-click on an own building: selects every building of the same kind.
+func select_all_like(unit: Unit) -> void:
+	var building: LaneBuilding = unit as LaneBuilding
+	select(unit)
+	if building == null or building.is_castle or side == null or not side.buildings.has(building):
+		return
+	for other: LaneBuilding in side.buildings:
+		if other.building == building.building and not other.is_dead:
+			group.append(other)
+			if other != selected:
+				other.set_highlighted(true)
+				other.set_range_visible(true)
+	group_changed.emit(group)
+
+
+func _clear_group() -> void:
+	if group.is_empty():
+		return
+	for other: LaneBuilding in group:
+		if is_instance_valid(other) and other != selected:
+			other.set_highlighted(false)
+			other.set_range_visible(false)
+	group.clear()
+	group_changed.emit(group)
 
 
 func _process(_delta: float) -> void:
@@ -230,7 +296,7 @@ func _try_place(screen_position: Vector2, keep_placing: bool) -> void:
 	if not problem.is_empty():
 		message.emit(problem)
 		return
-	if not keep_placing or side.gold < building.cost:
+	if not keep_placing or not side.can_pay(building.get_cost()):
 		cancel_placement()
 
 

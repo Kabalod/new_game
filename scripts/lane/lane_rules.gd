@@ -13,6 +13,30 @@ extends Resource
 ## Later gold comes with every wave (`BuildingData.gold_per_wave` of the castle and of every
 ## building) and for kills (`UnitData.gold_reward` of the victim).
 @export_range(0, 100000) var start_gold: int = 250
+## Other resources at the start. Wood and stone pay for buildings and upgrades, food for troops.
+@export_range(0, 100000) var start_wood: int = 120
+@export_range(0, 100000) var start_stone: int = 40
+@export_range(0, 100000) var start_food: int = 30
+
+@export_group("Bank")
+## Buying income at the bank: pay this gold for `bank_income_amount` more gold every wave.
+@export_range(0, 10000) var bank_income_price: int = 150
+## Each purchase makes the next one this much dearer.
+@export_range(0, 10000) var bank_income_price_step: int = 25
+@export_range(0, 1000) var bank_income_amount: int = 12
+## Trade happens in lots of this many units of a resource.
+@export_range(1, 1000) var bank_lot: int = 10
+## Gold for selling one lot (cheap) and for buying one lot (dear), per resource.
+@export var bank_sell_price: Dictionary = {&"wood": 4, &"stone": 5, &"food": 4}
+@export var bank_buy_price: Dictionary = {&"wood": 25, &"stone": 30, &"food": 25}
+
+@export_group("Forge")
+## Cost of a forge improvement level 1; level N costs N times as much.
+@export_range(0, 10000) var forge_gold: int = 80
+@export_range(0, 10000) var forge_wood: int = 30
+@export_range(0, 10000) var forge_stone: int = 30
+## Levels of each forge improvement.
+@export_range(1, 10) var forge_levels: int = 3
 
 ## Selling gives back this share of the gold spent on the building and its upgrades.
 @export_range(0.0, 1.0, 0.05) var sell_refund: float = 0.5

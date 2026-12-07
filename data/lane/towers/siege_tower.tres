@@ -39,6 +39,8 @@ cost = 110
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_skill1")
+wood_cost = 35
+stone_cost = 20
 
 [sub_resource type="Resource" id="Resource_skill2"]
 script = ExtResource("4_stat")
@@ -51,6 +53,8 @@ cost = 160
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_skill2")
+wood_cost = 50
+stone_cost = 30
 
 [sub_resource type="Resource" id="Resource_skill3"]
 script = ExtResource("4_stat")
@@ -63,6 +67,8 @@ cost = 220
 health_bonus = 0.15
 damage_bonus = 0.15
 skill = SubResource("Resource_skill3")
+wood_cost = 65
+stone_cost = 45
 
 [resource]
 script = ExtResource("1_bdata")
@@ -75,3 +81,5 @@ units_per_wave = 0
 upgrades = Array[ExtResource("3_upgr")]([SubResource("Resource_up1"), SubResource("Resource_up2"), SubResource("Resource_up3")])
 height = 4.0
 accent_color = Color(0.9, 0.35, 0.2, 1)
+wood_cost = 50
+stone_cost = 50

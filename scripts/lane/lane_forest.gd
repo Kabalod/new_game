@@ -14,10 +14,10 @@ extends Node3D
 	Rect2(-44.0, -30.0, 14.0, 20.0),
 	Rect2(30.0, 10.0, 14.0, 20.0),
 	Rect2(30.0, -30.0, 14.0, 20.0),
-	Rect2(-90.0, 23.0, 46.0, 7.0),
-	Rect2(-90.0, -30.0, 46.0, 7.0),
-	Rect2(44.0, 23.0, 46.0, 7.0),
-	Rect2(44.0, -30.0, 46.0, 7.0),
+	Rect2(-120.0, 23.0, 76.0, 7.0),
+	Rect2(-120.0, -30.0, 76.0, 7.0),
+	Rect2(44.0, 23.0, 76.0, 7.0),
+	Rect2(44.0, -30.0, 76.0, 7.0),
 ]
 ## Meters between neighboring trees (before the random shift).
 @export_range(1.0, 10.0, 0.1) var tree_spacing: float = 2.4

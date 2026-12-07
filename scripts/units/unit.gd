@@ -76,6 +76,12 @@ var is_dead: bool = false
 ## Set by the wave spawner before the unit enters the scene (later waves are stronger).
 var health_multiplier: float = 1.0
 var damage_multiplier: float = 1.0
+## Extra armor (forge improvements of the "Битва баз" mode).
+var armor_bonus: float = 0.0
+## 1.2 = attacks 20% faster (heroes count their own attack speed instead).
+var attack_speed_multiplier: float = 1.0
+## Cooldowns of abilities the unit uses by itself (AutoCaster) are multiplied by this.
+var spell_cooldown_multiplier: float = 1.0
 var current_order: Order = Order.STOP
 var attack_phase: AttackPhase = AttackPhase.NONE
 ## Melee unit that can't reach its target because others take all spots around it.
@@ -252,7 +258,7 @@ func get_attack_damage() -> float:
 
 
 func get_armor() -> float:
-	return data.armor
+	return data.armor + armor_bonus
 
 
 func get_health_regen() -> float:
@@ -261,7 +267,7 @@ func get_health_regen() -> float:
 
 ## 1.0 = normal; 1.5 = attacks 50% faster (shorter cooldown, windup and backswing).
 func get_attack_speed() -> float:
-	return 1.0
+	return attack_speed_multiplier
 
 
 func get_move_speed() -> float:

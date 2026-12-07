@@ -1,12 +1,16 @@
 class_name LaneSide
 extends Node
-## One player of the "Битва баз" mode (you or the computer): gold, castle, buildings and troops.
-## Every wave the castle and every building bring gold and send their troops toward the
-## enemy castle.
+## One player of the "Битва баз" mode (you or the computer): resources (gold, wood, stone, food),
+## castle, buildings and troops. Every wave the castle and every building bring their resources
+## and send their troops toward the enemy castle; each trooper eats food on the way out.
 ## Building and upgrading go through `build` and `upgrade`; they answer with an error text
 ## ("" = done) that the HUD can show.
 
 signal gold_changed(gold: int)
+## Wood, stone or food changed.
+signal resources_changed
+## Not enough food: `missing` troopers stayed home this wave.
+signal food_short(missing: int)
 ## A building was built, upgraded or destroyed.
 signal buildings_changed
 signal castle_destroyed
@@ -21,11 +25,25 @@ const BUILDING_GAP: float = 1.0
 const OBSTACLE_MASK: int = 2
 ## Height of the body check for obstacles above the ground, meters.
 const OBSTACLE_CHECK_HEIGHT: float = 1.0
+const RESOURCES: Array[StringName] = [&"gold", &"wood", &"stone", &"food"]
+const RESOURCE_NAMES: Dictionary = {&"gold": "золото", &"wood": "дерево", &"stone": "камень", &"food": "еда"}
+## Short marks for prices: "120з 40д 20к".
+const RESOURCE_MARKS: Dictionary = {&"gold": "з", &"wood": "д", &"stone": "к", &"food": "е"}
 
 var team: Unit.Team = Unit.Team.PLAYER
 var faction: FactionData
 var rules: LaneRules
 var gold: int = 0
+var wood: int = 0
+var stone: int = 0
+var food: int = 0
+## Gold every wave bought at the bank, and how many times it was bought.
+var bought_income: int = 0
+var bank_purchases: int = 0
+## Forge improvements done: "class/stat" -> level (see LaneForge).
+var research: Dictionary = {}
+## Behind the castle: where economy buildings stand.
+var economy_zone: Rect2 = Rect2()
 var castle: LaneBuilding
 ## Built buildings and towers, without the castle.
 var buildings: Array[LaneBuilding] = []
@@ -68,6 +86,9 @@ func setup(side_team: Unit.Team, side_faction: FactionData, match_rules: LaneRul
 	_buildings_root = buildings_root
 	_units_root = units_root
 	gold = rules.start_gold
+	wood = rules.start_wood
+	stone = rules.start_stone
+	food = rules.start_food
 
 
 ## Puts the castle at `point` (once, at the start).
@@ -93,13 +114,105 @@ func stop() -> void:
 
 ## Gold this side gets with the next wave: the castle plus every standing building.
 func get_wave_income() -> int:
+	return get_income(&"gold")
+
+
+## How much of a resource comes with the next wave: the castle, every standing building and,
+## for gold, the income bought at the bank.
+func get_income(kind: StringName) -> int:
 	if castle == null or castle.is_dead:
 		return 0
-	var income: int = castle.building.gold_per_wave
+	var income: int = castle.get_income(kind)
 	for building: LaneBuilding in buildings:
 		if not building.is_dead:
-			income += building.get_gold_per_wave()
+			income += building.get_income(kind)
+	if kind == &"gold":
+		income += bought_income
 	return income
+
+
+## Food the next wave needs if every building sends all its troops.
+func get_food_need() -> int:
+	if castle == null or castle.is_dead:
+		return 0
+	var need: int = castle.building.units_per_wave * castle.building.food_per_unit \
+		if castle.building.unit_data != null else 0
+	for building: LaneBuilding in buildings:
+		if not building.is_dead and building.building.unit_data != null:
+			need += building.building.units_per_wave * building.building.food_per_unit
+	return need
+
+
+func get_amount(kind: StringName) -> int:
+	match kind:
+		&"gold":
+			return gold
+		&"wood":
+			return wood
+		&"stone":
+			return stone
+		&"food":
+			return food
+	return 0
+
+
+func add_resource(kind: StringName, amount: int) -> void:
+	if amount == 0:
+		return
+	match kind:
+		&"gold":
+			add_gold(amount)
+			return
+		&"wood":
+			wood += amount
+		&"stone":
+			stone += amount
+		&"food":
+			food += amount
+	resources_changed.emit()
+
+
+func can_pay(cost: Dictionary) -> bool:
+	for kind: StringName in cost:
+		if get_amount(kind) < int(cost[kind]):
+			return false
+	return true
+
+
+func pay(cost: Dictionary) -> void:
+	for kind: StringName in cost:
+		add_resource(kind, -int(cost[kind]))
+
+
+## "Не хватает: 40 дерева, 10 камня" for what `cost` lacks.
+func missing_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for kind: StringName in cost:
+		var lack: int = int(cost[kind]) - get_amount(kind)
+		if lack > 0:
+			parts.append("%d %s" % [lack, RESOURCE_NAMES[kind]])
+	return "Не хватает: " + ", ".join(parts)
+
+
+## "120з 40д" (zero parts are left out).
+static func cost_text(cost: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	for kind: StringName in RESOURCES:
+		if int(cost.get(kind, 0)) > 0:
+			parts.append("%d%s" % [int(cost[kind]), RESOURCE_MARKS[kind]])
+	return " ".join(parts) if not parts.is_empty() else "даром"
+
+
+## Has a standing building that offers `service` (forge, bank).
+func has_service(service: BuildingData.Service) -> bool:
+	for building: LaneBuilding in buildings:
+		if not building.is_dead and building.building.service == service:
+			return true
+	return false
+
+
+func count_of(building: BuildingData) -> int:
+	return buildings.filter(func(b: LaneBuilding) -> bool: return b.building == building).size()
 
 
 func add_gold(amount: int) -> void:
@@ -127,7 +240,7 @@ func get_tower_count() -> int:
 ## The spot nearest to `point` where `building` could stand: a tower spot or a grid spot.
 func snap(building: BuildingData, point: Vector3) -> Vector3:
 	if not building.is_tower:
-		return snap_to_grid(point)
+		return snap_to_grid(point, _area_for(building))
 	var best: Vector3 = point
 	var best_distance: float = INF
 	for spot: Vector3 in get_tower_spots():
@@ -140,7 +253,12 @@ func snap(building: BuildingData, point: Vector3) -> Vector3:
 
 ## Every spot where `building` may be put (free or not).
 func get_build_spots(building: BuildingData) -> Array[Vector3]:
-	return get_tower_spots() if building.is_tower else get_grid_spots()
+	return get_tower_spots() if building.is_tower else get_grid_spots(_area_for(building))
+
+
+## Where a (non-tower) building may stand: the front zone, or behind the castle for economy.
+func _area_for(building: BuildingData) -> Rect2:
+	return economy_zone if building.behind_base else zone
 
 
 ## Spots along the middle of every tower line (along its long side), `LaneRules.tower_spot_step` apart.
@@ -167,23 +285,26 @@ func _on_tower_line(point: Vector3) -> bool:
 
 
 ## The grid spot nearest to `point` (buildings stand only on grid spots).
-func snap_to_grid(point: Vector3) -> Vector3:
+func snap_to_grid(point: Vector3, area: Rect2 = Rect2()) -> Vector3:
+	if area.size == Vector2.ZERO:
+		area = zone
 	var step: float = rules.build_grid_step
-	var x: float = zone.position.x + (floorf((point.x - zone.position.x) / step) + 0.5) * step
-	var z: float = zone.position.y + (floorf((point.z - zone.position.y) / step) + 0.5) * step
+	var x: float = area.position.x + (floorf((point.x - area.position.x) / step) + 0.5) * step
+	var z: float = area.position.y + (floorf((point.z - area.position.y) / step) + 0.5) * step
 	return Vector3(x, 0.0, z)
 
 
-## All grid spots of the build zone.
-func get_grid_spots() -> Array[Vector3]:
+## All grid spots of the build zone (or of `area`).
+func get_grid_spots(area: Rect2 = Rect2()) -> Array[Vector3]:
+	var grid_area: Rect2 = area if area.size != Vector2.ZERO else zone
 	var spots: Array[Vector3] = []
 	var step: float = rules.build_grid_step
-	var columns: int = floori(zone.size.x / step)
-	var rows: int = floori(zone.size.y / step)
+	var columns: int = floori(grid_area.size.x / step)
+	var rows: int = floori(grid_area.size.y / step)
 	for column: int in columns:
 		for row: int in rows:
-			spots.append(Vector3(zone.position.x + (column + 0.5) * step, 0.0,
-				zone.position.y + (row + 0.5) * step))
+			spots.append(Vector3(grid_area.position.x + (column + 0.5) * step, 0.0,
+				grid_area.position.y + (row + 0.5) * step))
 	return spots
 
 
@@ -197,11 +318,16 @@ func check_build(building: BuildingData, point: Vector3, check_gold: bool = true
 			return "Достигнут лимит башен (%d)" % rules.max_towers
 	elif get_building_count() >= rules.max_buildings:
 		return "Достигнут лимит построек (%d)" % rules.max_buildings
-	if check_gold and gold < building.cost:
-		return "Не хватает золота"
+	if building.max_count > 0 and count_of(building) >= building.max_count:
+		return "%s: можно не больше %d" % [building.display_name, building.max_count]
+	if check_gold and not can_pay(building.get_cost()):
+		return missing_text(building.get_cost())
 	if building.is_tower:
 		if not _on_tower_line(point):
-			return "Башни строятся только на линии у кромки леса"
+			return "Башни строятся только на линии у дороги"
+	elif building.behind_base:
+		if not economy_zone.has_point(Vector2(point.x, point.z)):
+			return "Это здание строится за замком"
 	elif not zone.has_point(Vector2(point.x, point.z)):
 		return "Строить можно только на своей площадке"
 	var radius: float = building.stats.body_radius
@@ -226,7 +352,7 @@ func build(building: BuildingData, point: Vector3) -> String:
 	var problem: String = check_build(building, spot)
 	if not problem.is_empty():
 		return problem
-	add_gold(-building.cost)
+	pay(building.get_cost())
 	var instance: LaneBuilding = _make_building(building, spot, false)
 	buildings.append(instance)
 	instance.died.connect(_on_building_died.bind(instance))
@@ -241,20 +367,24 @@ func upgrade(target: LaneBuilding) -> String:
 	var next: BuildingUpgrade = target.get_next_upgrade()
 	if next == null:
 		return "Здание уже улучшено до предела"
-	if gold < next.cost:
-		return "Не хватает золота"
-	add_gold(-next.cost)
+	if not can_pay(next.get_cost()):
+		return missing_text(next.get_cost())
+	pay(next.get_cost())
 	target.apply_upgrade()
 	buildings_changed.emit()
 	return ""
 
 
-## Gold back for selling `target`: a share of its cost and of the upgrades done.
-func get_sell_price(target: LaneBuilding) -> int:
-	var spent: int = target.building.cost
+## What selling `target` gives back: a share of everything spent on it and its upgrades.
+func get_sell_price(target: LaneBuilding) -> Dictionary:
+	var spent: Dictionary = target.building.get_cost()
 	for i: int in target.level:
-		spent += target.building.upgrades[i].cost
-	return floori(spent * rules.sell_refund)
+		var upgrade_cost: Dictionary = target.building.upgrades[i].get_cost()
+		for kind: StringName in upgrade_cost:
+			spent[kind] = int(spent.get(kind, 0)) + int(upgrade_cost[kind])
+	for kind: StringName in spent:
+		spent[kind] = floori(int(spent[kind]) * rules.sell_refund)
+	return spent
 
 
 ## Sells a building of this side. Returns an error text, "" if sold.
@@ -263,10 +393,81 @@ func sell(target: LaneBuilding) -> String:
 		return "Выберите своё здание"
 	if target.is_castle:
 		return "Замок нельзя продать"
-	add_gold(get_sell_price(target))
+	var refund: Dictionary = get_sell_price(target)
+	for kind: StringName in refund:
+		add_resource(kind, int(refund[kind]))
 	buildings.erase(target)
 	target.remove_sold()
 	buildings_changed.emit()
+	return ""
+
+
+# --- Forge and bank ---------------------------------------------------------
+
+func get_research_level(troop_class: StringName, stat: StringName) -> int:
+	return int(research.get(LaneForge.key(troop_class, stat), 0))
+
+
+## Price of the next level of a forge improvement (empty at the top level).
+func get_research_cost(troop_class: StringName, stat: StringName) -> Dictionary:
+	var next: int = get_research_level(troop_class, stat) + 1
+	if next > rules.forge_levels:
+		return {}
+	return {&"gold": rules.forge_gold * next, &"wood": rules.forge_wood * next, &"stone": rules.forge_stone * next}
+
+
+## Forge improvement for a class of troops. Returns an error text, "" if done.
+func do_research(troop_class: StringName, stat: StringName) -> String:
+	if not has_service(BuildingData.Service.FORGE):
+		return "Нужна кузница"
+	var cost: Dictionary = get_research_cost(troop_class, stat)
+	if cost.is_empty():
+		return "Уже улучшено до предела"
+	if not can_pay(cost):
+		return missing_text(cost)
+	pay(cost)
+	research[LaneForge.key(troop_class, stat)] = get_research_level(troop_class, stat) + 1
+	buildings_changed.emit()
+	return ""
+
+
+func get_bank_income_price() -> int:
+	return rules.bank_income_price + rules.bank_income_price_step * bank_purchases
+
+
+## Bank: pay gold for more gold every wave.
+func buy_income() -> String:
+	if not has_service(BuildingData.Service.BANK):
+		return "Нужен банк"
+	var price: int = get_bank_income_price()
+	if gold < price:
+		return missing_text({&"gold": price})
+	add_gold(-price)
+	bought_income += rules.bank_income_amount
+	bank_purchases += 1
+	return ""
+
+
+## Bank: sell one lot of a resource for a little gold.
+func sell_resource(kind: StringName) -> String:
+	if not has_service(BuildingData.Service.BANK):
+		return "Нужен банк"
+	if get_amount(kind) < rules.bank_lot:
+		return missing_text({kind: rules.bank_lot})
+	add_resource(kind, -rules.bank_lot)
+	add_gold(int(rules.bank_sell_price[kind]))
+	return ""
+
+
+## Bank: buy one lot of a resource for a lot of gold.
+func buy_resource(kind: StringName) -> String:
+	if not has_service(BuildingData.Service.BANK):
+		return "Нужен банк"
+	var price: int = int(rules.bank_buy_price[kind])
+	if gold < price:
+		return missing_text({&"gold": price})
+	add_gold(-price)
+	add_resource(kind, rules.bank_lot)
 	return ""
 
 
@@ -325,20 +526,28 @@ func spawn_wave() -> void:
 	if castle == null or castle.is_dead:
 		return
 	if _running:
-		add_gold(get_wave_income())
-	_spawn_from(castle)
+		for kind: StringName in RESOURCES:
+			add_resource(kind, get_income(kind))
+	var missing: int = _spawn_from(castle)
 	for building: LaneBuilding in buildings:
-		_spawn_from(building)
+		missing += _spawn_from(building)
+	if missing > 0:
+		food_short.emit(missing)
 
 
-func _spawn_from(building: LaneBuilding) -> void:
+## Sends the building's troops while there is food; returns how many stayed home for lack of it.
+func _spawn_from(building: LaneBuilding) -> int:
 	var data: BuildingData = building.building
 	if data.unit_scene == null or data.unit_data == null:
-		return
+		return 0
 	for i: int in data.units_per_wave:
 		if _alive_troops >= rules.max_units_per_side:
-			return
+			return 0
+		if food < data.food_per_unit:
+			return data.units_per_wave - i
+		add_resource(&"food", -data.food_per_unit)
 		_spawn_trooper(building)
+	return 0
 
 
 func _spawn_trooper(building: LaneBuilding) -> void:
@@ -353,6 +562,7 @@ func _spawn_trooper(building: LaneBuilding) -> void:
 	unit.team = team
 	unit.health_multiplier = 1.0 + building.get_troop_health_bonus()
 	unit.damage_multiplier = 1.0 + building.get_troop_damage_bonus()
+	LaneForge.apply(unit, research)
 	_paint(unit)
 	var soldier := LaneSoldier.new()
 	soldier.name = "LaneSoldier"
